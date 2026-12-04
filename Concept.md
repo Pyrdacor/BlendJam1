@@ -1,0 +1,6 @@
+- Rich and poor plants
+- Water is scarce
+- Different plants have different personalities and purposes/jobs
+  - e.g. Cactea are mean guards
+- "Robinia Wood" (Robin Hood reference with robinia as a plant name), the plant hero tries to breach into a data center to get water for the poor plants
+- Super Mario style 2D platformer

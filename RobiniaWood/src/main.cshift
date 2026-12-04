@@ -1,0 +1,87 @@
+// RobiniaWood: a window with a rectangle that the arrow keys move. The program draws its screen of Width x Height pixels
+// into an image with a canvas (System.Graphics of the standard library); the window shows it Scale times as large, with
+// sharp pixels, and scales it when it changes its size.
+//
+//   arrow keys or WASD   move the rectangle
+//   Space                a beep
+//   Esc                  quit
+
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+const int Width = 320;
+const int Height = 240;
+const int Scale = 3;
+const int Floor = 8;          // the height of the floor
+const double Speed = 120.0;   // pixels a second
+
+/// The state of the game.
+struct Game
+{
+    Vector2 Position;
+    int Size;
+    Color Color;
+}
+
+/// Moves the rectangle with the keys; `seconds` is the time since the last frame.
+void Update(ref Game game, const ref Input input, double seconds)
+{
+    var direction = Vector2.Zero();
+    if (input.IsDown(Key.Left) || input.IsDown(Key.A))
+        direction.X -= 1.0;
+    if (input.IsDown(Key.Right) || input.IsDown(Key.D))
+        direction.X += 1.0;
+    if (input.IsDown(Key.Up) || input.IsDown(Key.W))
+        direction.Y -= 1.0;
+    if (input.IsDown(Key.Down) || input.IsDown(Key.S))
+        direction.Y += 1.0;
+    game.Position = game.Position.Add(direction.Normalized().Scale(Speed * seconds));
+    game.Position.X = Math.Clamp(game.Position.X, 0.0, (double)(Width - game.Size));
+    game.Position.Y = Math.Clamp(game.Position.Y, 0.0, (double)(Height - Floor - game.Size));
+}
+
+/// Draws a frame.
+void Draw(ref Canvas canvas, const ref Game game)
+{
+    canvas.Clear(Color.FromRgb(0x1E2A44u));
+    canvas.FillRect(Rect.Create(0, Height - Floor, Width, Floor), Color.FromRgb(0x2F4F6Fu));   // the floor
+    var p = game.Position.ToPoint();
+    canvas.FillRect(Rect.Create(p.X, p.Y, game.Size, game.Size), game.Color);                  // the player
+    canvas.Text(Font.Tiny5x7(), 4, 4, "RobiniaWood", Color.White());
+}
+
+int Main()
+{
+    var opened = Window.Open("RobiniaWood", Width * Scale, Height * Scale);
+    if (opened is not Window window)
+    {
+        Console.WriteErrorLine("cannot open the window: " + opened.Message);
+        return 1;
+    }
+    window.SetFrameRate(60);
+    var sound = Sound.Open();
+
+    var screen = Image.Create(Width, Height);
+    var canvas = Canvas.Create(screen);
+    var game = Game { Size = 16, Color = Color.FromRgb(0xF2B233u) };
+    game.Position = Vector2.Create((double)(Width - game.Size) / 2.0, (double)(Height - game.Size) / 2.0);
+
+    while (window.Update())
+    {
+        var input = window.Input();
+        if (input.JustPressed(Key.Escape))
+            break;
+        Update(ref game, input, window.DeltaTime());
+        if (input.JustPressed(Key.Space))
+            sound.Beep(660.0, 0.15);
+        sound.Update();
+        Draw(ref canvas, game);
+        window.ShowScaled(screen);
+    }
+
+    sound.Close();
+    window.Close();
+    return 0;
+}
