@@ -1,0 +1,58 @@
+; 0 datacenter_0
+FF5A82BE
+; 1 datacenter_1
+FF6E82BE
+; 2 datacenter_2
+FF8282BE
+; 3 datacenter_3
+FF9682BE
+; 4 datacenter_4
+FFAA82BE
+; 5 datacenter_5
+FFBE82BE
+; 6 datacenter_6
+FF5A96BE
+; 7 datacenter_7
+FF6E96BE
+; 8 datacenter_8
+FF8296BE
+; 9 datacenter_9
+FF9696BE
+; 10 datacenter_10
+FFAA96BE
+; 11 datacenter_11
+FFBE96BE
+; 12 datacenter_12
+FF5AAABE
+; 13 datacenter_13
+FF6EAABE
+; 14 datacenter_14
+FF82AABE
+; 15 datacenter_15
+FF96AABE
+; 16 datacenter_16
+FFAAAABE
+; 17 datacenter_17
+FFBEAABE
+; 18 datacenter_18
+FF5ABEBE
+; 19 datacenter_19
+FF6EBEBE
+; 20 datacenter_20
+FF82BEBE
+; 21 datacenter_21
+FF96BEBE
+; 22 datacenter_22
+FFAABEBE
+; 23 datacenter_23
+FFBEBEBE
+; 24 dirt
+FF7F3300
+; 25 grass
+FF7F6A00
+; 26 hole
+FF402800
+; 27 fire
+FFFF6000
+; 28 hole_static
+FF604020

@@ -1,0 +1,176 @@
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+const double PrepareJumpTime = 0.05;
+const double LandTime = 0.08;
+
+enum PlayerState : uint8
+{
+    Idle,
+    Walk,
+    PrepareJump,
+    Jump,
+    Fall,
+    Land,
+    Fly
+}
+
+enum PlayerFrame : uint8
+{
+    Idle,
+    JumpAndLand
+}
+
+// TODO: animations etc
+struct Player
+{
+    double _time;
+    Image _image;
+    Point _position; // In level (Y is the ground/feet level)
+    bool _lookLeft;
+    PlayerState _state;
+    int _currentJumpHeight;
+    int _jumpHeight; // how high can the player jump at max
+    double _animationStartTime;
+
+    static Error<Player> Create(string imagePath)
+    {
+        return new
+        {
+            _time = 0,
+            _image = try Image.Load(imagePath),
+            _position = new { X = 16, Y = 12 * 16 },
+            _lookLeft = false,
+            _state = PlayerState.Idle,
+            _currentJumpHeight = 0,
+            _jumpHeight = 32,
+            _animationStartTime = 0
+        };
+    }
+
+    /// Map scroll is in full tiles
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        int x = mapScroll * 16 + _position.X;
+        int y = _position.Y - 32;
+        var flip = _lookLeft ? Flip.Horizontal : Flip.None;
+
+        var frame = _state switch
+        {
+            PlayerState.PrepareJump => PlayerFrame.JumpAndLand,
+            PlayerState.Land => PlayerFrame.JumpAndLand,
+            _ => PlayerFrame.Idle,
+        };
+        
+        canvas.DrawImage(_image, Rect { X = (int)frame * 16, Y = 0, Width = 16, Height = 32 }, x, y, flip);
+    }
+
+    Optional<TileType> GetTileType(int x, int y, const ref Level level, const ref Tileset tileset)
+    {
+        int column = x / 16;
+        int row = y / 16;
+
+        if (column < 0 || column >= level.GetWidth())
+            return null;
+        if (row < 0 || row >= level.GetHeight())
+            return null;
+
+        var tile = level.GetTile(column, row, tileset);
+
+        if (tile is not TileInfo validTile)
+            return null;
+
+        return validTile.GetType();
+    }
+
+    Optional<TileType> GetTileTypeBeneathPlayer(int x, const ref Level level, const ref Tileset tileset)
+    {
+        return GetTileType(x, _position.Y, level, tileset);
+    }
+
+    bool IsPlatformBeneathPlayer(const ref Level level, const ref Tileset tileset)
+    {
+        if (GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType &&
+            leftType == TileType.Platform)
+            return true;
+
+        return GetTileTypeBeneathPlayer(_position.X + 8, level, tileset) is TileType rightType &&
+            rightType == TileType.Platform;
+    }
+
+    void Update(const ref Level level, const ref Tileset tileset, double seconds)
+    {
+        _time += seconds;
+
+        // TODO
+        switch (_state)
+        {
+            case PlayerState.Idle:
+                break;
+            case PlayerState.Walk:
+                break;
+            case PlayerState.PrepareJump:
+                if (_animationStartTime == 0)
+                    _animationStartTime = _time;
+                else if (_time - _animationStartTime >= PrepareJumpTime)
+                    _state = PlayerState.Jump;
+                break;
+            case PlayerState.Jump:
+                if (_currentJumpHeight < _jumpHeight && _position.Y > 32)
+                {
+                    _currentJumpHeight += 1;
+                    _position.Y -= 1;
+                }
+                else
+                {
+                    _currentJumpHeight = 0;
+                    _state = PlayerState.Fall;
+                }
+                break;
+            case PlayerState.Fall:
+                if (_position.Y < (level.GetHeight() + 1) * 16 && !IsPlatformBeneathPlayer(level, tileset))
+                {
+                    _position.Y += 1;
+                }
+                else
+                {
+                    if (_position.Y >= (level.GetHeight() + 1) * 16)
+                        Die();
+
+                    _state = PlayerState.Land;
+                    _animationStartTime = _time;
+                }
+                break;
+            case PlayerState.Land:
+                if (_time - _animationStartTime >= LandTime)
+                    _state = PlayerState.Idle;
+                break;
+            case PlayerState.Fly:
+                break;
+            default:
+                break;
+        }
+    }
+
+    void Move(int x)
+    {
+        _position.X += x;
+        _lookLeft = x < 0;
+    }
+
+    void Jump()
+    {
+        if (_state <= PlayerState.Walk)
+        {
+            _state = PlayerState.PrepareJump;
+            _animationStartTime = 0;
+        }
+    }
+
+    void Die()
+    {
+        // TODO
+        _position = new { X = 16, Y = 12 * 16 };
+    }
+}

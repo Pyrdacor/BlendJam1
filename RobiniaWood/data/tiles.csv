@@ -1,0 +1,32 @@
+# name;type;tile1:duration1;tile2:duration2;...
+# each frame is a tile index in gfx/tileset.png and a duration in ms (0 for single frames)
+# type: 1=background, 2=platform (can stand on top), 3=water, 4=lava, 5=fire, 6=ice, 7=ice water, 8=poison
+datacenter_0;1;0:0
+datacenter_1;1;1:0
+datacenter_2;1;2:0
+datacenter_3;1;3:0
+datacenter_4;1;4:0
+datacenter_5;1;5:0
+datacenter_6;1;6:0
+datacenter_7;1;7:2000;25:200
+datacenter_8;1;8:0
+datacenter_9;1;9:0
+datacenter_10;1;10:2000;24:200
+datacenter_11;1;11:0
+datacenter_12;1;12:0
+datacenter_13;1;13:0
+datacenter_14;1;14:0
+datacenter_15;1;15:0
+datacenter_16;1;16:0
+datacenter_17;1;17:0
+datacenter_18;1;18:0
+datacenter_19;1;19:0
+datacenter_20;1;20:0
+datacenter_21;1;21:0
+datacenter_22;1;22:0
+datacenter_23;1;23:0
+dirt;1;26:0
+grass;2;27:0
+hole;2;31:2000;32:200
+fire;5;29:200;30:200
+hole_static;2;31:0

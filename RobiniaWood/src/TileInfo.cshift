@@ -1,0 +1,134 @@
+using System;
+using System.Image;
+using System.IO;
+
+enum TileType : uint8
+{
+    None,
+    Background,
+    Platform,
+    Water,
+    Lava,
+    Fire,
+    Ice,
+    IceWater,
+    Poison,    
+}
+
+struct TileFrameInfo
+{
+    int _duration;
+    int _tileIndex;
+
+    static TileFrameInfo Create(int duration, int tileIndex)
+    {
+        return new
+        {
+            _duration = duration,
+            _tileIndex = tileIndex
+        };
+    }
+
+    int GetDuration()
+    {
+        return _duration;
+    }
+
+    int GetTileIndex()
+    {
+        return _tileIndex;
+    }
+}
+
+struct TileInfo
+{
+    int _id;
+    StringSlice _name;
+    TileType _type;
+    TileFrameInfo[] _frames;
+
+    static TileInfo Create(int id, StringSlice name, TileType type, TileFrameInfo[] frames)
+    {
+        return new
+        {
+            _id = id,
+            _name = name,
+            _type = type,
+            _frames = frames
+        };
+    }
+
+    TileType GetType()
+    {
+        return _type;
+    }
+
+    TileFrameInfo[] GetFrames()
+    {
+        return _frames;
+    }
+}
+
+struct Tileset
+{
+    List<TileInfo> _tiles;
+    Image _tilesetImage;
+
+    static Error<Tileset> FromFile(StringSlice filename, StringSlice tilesetPath)
+    {
+        var tilesetImage = try Image.Load(tilesetPath);
+
+        var lines = try File.ReadAllLines(filename);
+        var tiles = List<TileInfo>.Create(lines.Length);
+
+        foreach ((int index, StringSlice line) in lines.Index())
+        {
+            line = line.Trim();
+
+            if (line[0] == '#')
+                continue;
+
+            var parts = line.Split(';');
+
+            if (parts.Length < 3)
+                return error("Invalid tile entry");
+
+            var name = parts[0];
+            var type = try string.ParseInt(parts[1]);
+            var frames = new TileFrameInfo[parts.Length - 2];
+
+            for (var i = 0; i < frames.Length; i += 1)
+            {
+                var values = parts[2 + i].Split(':');
+
+                if (values.Length != 2)
+                {
+                    return error("Invalid tile entry");
+                }
+
+                var tileIndex = try string.ParseInt(values[0]);
+                var duration = try string.ParseInt(values[1]);
+
+                frames[i] = TileFrameInfo.Create(duration, tileIndex);
+            }
+
+            tiles.Add(TileInfo.Create(index, name, (TileType)type, frames));
+        }
+
+        return Tileset
+        {
+            _tiles = tiles,
+            _tilesetImage = tilesetImage
+        };
+    }
+
+    TileInfo GetTile(int index)
+    {
+        return _tiles[index];
+    }
+
+    Image GetImage()
+    {
+        return _tilesetImage;
+    }
+}

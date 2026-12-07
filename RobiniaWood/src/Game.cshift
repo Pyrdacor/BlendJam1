@@ -1,0 +1,46 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+struct Game
+{
+    Level _level;
+    Tileset _tileset;
+    Player _player;
+
+    static Error<Game> Create()
+    {
+        return new
+        {
+            _level = try Level.FromFile("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\data\\level1.png"),
+            _tileset = try Tileset.FromFile("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\data\\tiles.csv", "C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\gfx\\tileset.png"),
+            _player = try Player.Create("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\gfx\\objects\\player.png")
+        };
+    }
+
+    void Render(ref Canvas canvas)
+    {
+        _level.Render(ref canvas, ref _tileset);
+        _player.Render(ref canvas, 0);
+    }
+
+    void Update(const ref Input input, double seconds)
+    {
+        if (input.IsDown(Key.Space))
+        {
+            _player.Jump();
+        }
+
+        if (input.IsDown(Key.A))
+        {
+            _player.Move(-1);
+        }
+        else if (input.IsDown(Key.D))
+        {
+            _player.Move(1);
+        }
+
+        _player.Update(_level, _tileset, seconds);
+    }
+}

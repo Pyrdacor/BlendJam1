@@ -1,0 +1,207 @@
+using System;
+using System.IO;
+using System.Image;
+
+const string VERSION = "1.0";
+const int TILE_SIZE = 16;
+
+void Usage()
+{
+    Console.WriteLine("Usage: RWTileManager <options>");
+    Console.WriteLine("       RWTileManager -f <filePath> <folderPath> [width=16]");
+    Console.WriteLine("       RWTileManager -c <filePath> <widthInTiles> <heightInTiles> <imageFilePaths...>");
+    Console.WriteLine("Options:");
+    Console.WriteLine("  -h, --help     Show this help message");
+    Console.WriteLine("  -v, --version  Show version information");
+    Console.WriteLine("  -f, --folder   Creates a new tileset from a folder");
+    Console.WriteLine("  -c, --create   Creates a new tileset, given a file path and dimensions in tiles (width and height)");
+}
+
+Error<int> Main(string[] args)
+{
+    if (args.Length < 1)
+    {
+        Usage();
+        return 1;
+    }
+
+    string arg = args[0];
+
+    if (arg == "-h" || arg == "--help")
+    {
+        Usage();
+        return 0;
+    }
+    else if (arg == "-v" || arg == "--version")
+    {
+        Console.WriteLine("RWTileManager version " + VERSION);
+        return 0;
+    }
+    else if (arg == "-f" || arg == "--folder")
+    {
+        if (args.Length < 2)
+        {
+            Console.WriteLine("Error: No tileset file path provided.");
+            Usage();
+            return 1;
+        }
+        
+        if (args.Length < 3)
+        {
+            Console.WriteLine("Error: No folder paths provided.");
+            Usage();
+            return 1;
+        }
+
+        int width = args.Length < 4 ? 16 : try string.ParseInt(args[3]);
+
+        return try CreateFromFolder(args[1], args[2], width);
+    }
+    else if (arg == "-c" || arg == "--create")
+    {
+        if (args.Length < 4)
+        {
+            Console.WriteLine("Error: Not enough arguments for creating a tileset.");
+            Usage();
+            return 1;
+        }
+
+        string filePath = args[1];
+        int width = try string.ParseInt(args[2]);
+        int height = try string.ParseInt(args[3]);
+        ReadOnlySlice<string> imageFilePaths = args[4..];
+
+        if (args.Length < 4)
+        {
+            Console.WriteLine("Error: No image file paths provided for creating a tileset.");
+            Usage();
+            return 1;
+        }
+
+        return try Create(filePath, width, height, imageFilePaths);
+    }
+    else
+    {
+        Console.WriteLine("Unknown option: " + arg);
+        Usage();
+    }
+
+    return 1;
+}
+
+Error<int> CreateFromFolder(string filePath, string folderPath, int width)
+{
+    if (width == 0)
+    {
+        Console.WriteLine("Error: Given width was 0");
+        return 1;
+    }
+
+    var files = Directory.FindFiles(folderPath, ".png");
+
+    if (files.Count() == 0)
+    {
+        Console.WriteLine($"No PNG files found in folder '{folderPath}'");
+        return 1;
+    }
+
+    foreach (var file in Directory.FindFiles(folderPath, ".png"))
+    {
+        
+    }
+    
+    return 0;
+}
+
+Error<int> Create(string filePath, int width, int height, ReadOnlySlice<string> imageFilePaths)
+{
+    if (width == 0 || height == 0)
+    {
+        Console.WriteLine($"Error: Width and height must not be zero.");
+        return 1;
+    }
+
+    if (width > 256 || height > 256)
+    {
+        Console.WriteLine($"Error: Width and height must not be greater than 256.");
+        return 1;
+    }
+
+    if (imageFilePaths.Length > width * height)
+    {
+        Console.WriteLine($"Error: {imageFilePaths.Length} tile graphics provided but there is only room for {width * height}.");
+        return 1;
+    }
+
+    var images = new Image[imageFilePaths.Length];
+
+    foreach (var imageFilePath in imageFilePaths)
+    {
+        images
+    }
+
+    return Create(filePath, width, height, images);
+}
+
+Error<int> Create(string filePath, int width, int height, ReadOnlySlice<Image> images)
+{
+    using var stream = try FileStream.Create(filePath);
+
+    var colors = Dictionary<uint32, uint8>.Create(); // palette (value is the color index)
+    var pixels = new uint8[width * TILE_SIZE * height * TILE_SIZE]; // color indices
+    int stride = width * TILE_SIZE;
+
+    colors.Add(0, 0); // full transparent as color index 0 (the initial pixels values are 0, so filled with transparency)
+
+    foreach (var (index, image) in images)
+    {
+        int sx = (index % width) * TILE_SIZE;
+        int sy = (index / width) * TILE_SIZE;
+
+        for (int y = 0; y < image.Height; y += 1)
+        {
+            for (int x = 0; x < image.Width; x += 1)
+            {
+                var color = image.Pixels[x + y * TILE_SIZE];
+
+                if ((color & 0xff000000) == 0)
+                    color = 0; // full transparent always ignores rgb bytes -> always 0x00000000
+                
+                if (colors.TryGet(color) is not uint8 colorIndex)
+                {
+                    if (colors.Count() == 256)
+                    {
+                        Console.WriteLine($"Error: More than 256 colors in tileset.");
+                        return 1;
+                    }
+
+                    colorIndex = (uint8)colors.Count();
+                    colors.Add(color, colorIndex);
+                }
+
+                pixels[sx + x + (sy + y) * stride] = colorIndex;
+            }
+        }
+    }
+
+    // Write tileset
+    stream.WriteByte((uint8)(width - 1));
+    stream.WriteByte((uint8)(height - 1));
+
+    int colorCount = colors.Count();
+    stream.WriteByte((uint8)(colorCount - 1));
+
+    var palette = new uint8[colorCount * 4];
+
+    unsafe foreach (var (color, index) in colors)
+    {
+        uint32* dstPtr = (uint32*)(&palette[0] + index * 4);
+
+        *dstPtr = color;
+    }
+
+    try stream.Write(palette);
+    try stream.Write(pixels);
+
+    return 0;
+}

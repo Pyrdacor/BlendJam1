@@ -1,0 +1,103 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+using System.IO;
+
+const ReadOnlySlice<string> LevelPaletteLines = embed_lines("data/palette.txt");
+const int LevelPaletteColorCount = LevelPaletteLines.Length / 2;
+Dictionary<uint32, uint32> LevelPalette;
+
+void InitLevelPalette()
+{
+    LevelPalette = Dictionary<uint32, uint32>.Create();
+
+    LevelPalette.Add(0u, 0u); // Transparent is index 0
+
+    for (int i = 0; i < LevelPaletteColorCount; i += 1)
+    {
+        var colorString = LevelPaletteLines[1 + i * 2];
+
+        Console.WriteLine(colorString);
+
+        LevelPalette.Add(ParseHexColor(colorString), (uint32)(1 + i));
+    }
+}
+
+struct Level
+{
+    int _width;
+    int _height;
+    uint32[] _tileIndices;
+    // TODO: events / objects
+
+    static Error<Level> FromFile(StringSlice filename)
+    {
+        var image = try Image.Load(filename);
+        var tileIndices = new uint32[image.Width * image.Height];
+
+        for (int y = 0; y < image.Height; y += 1)
+        {
+            for (int x = 0; x < image.Width; x += 1)
+            {
+                int index = x + y * image.Width;
+                var pixelColor = image.Pixels[index];
+                tileIndices[index] = LevelPalette.TryGet(pixelColor) ?? 0;
+            }
+        }
+
+        return new
+        {
+            _width = image.Width,
+            _height = image.Height,
+            _tileIndices = tileIndices
+        };
+    }
+
+    void Render(ref Canvas canvas, const ref Tileset tileset)
+    {
+        var image = tileset.GetImage();
+        int tilesPerRow = image.Width / 16;
+
+        for (int y = 0; y < _height; y += 1)
+        {
+            for (int x = 0; x < _width; x += 1)
+            {
+                var tileIndex = _tileIndices[x + y * _width];
+
+                if (tileIndex != 0)
+                {
+                    var tileInfo = tileset.GetTile((int)tileIndex - 1);
+                    
+                    // TODO: animations
+                    var frame = tileInfo.GetFrames()[0];
+                    var tilesetIndex = frame.GetTileIndex();
+                    var sx = (tilesetIndex % tilesPerRow) * 16;
+                    var sy = (tilesetIndex / tilesPerRow) * 16;
+
+                    canvas.DrawImage(image, Rect { X = sx, Y = sy, Width = 16, Height = 16 }, x * 16, y * 16);
+                }
+            }
+        }
+    }
+
+    Optional<TileInfo> GetTile(int x, int y, const ref Tileset tileset)
+    {
+        var tileIndex = _tileIndices[x + y * _width];
+
+        if (tileIndex == 0)
+            return null;
+
+        return tileset.GetTile((int)tileIndex - 1);
+    }
+
+    int GetWidth()
+    {
+        return _width;
+    }
+
+    int GetHeight()
+    {
+        return _height;
+    }
+}
