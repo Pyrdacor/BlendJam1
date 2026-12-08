@@ -1,0 +1,47 @@
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+struct UI
+{
+    Image _hearts;
+
+    static Error<UI> Create(string heartFileName)
+    {
+        return new
+        {
+            _hearts = try Image.Load(heartFileName)
+        };
+    }
+    
+    void Render(ref Canvas canvas, const ref Player player)
+    {
+        int hp = player.GetHitPoints();
+        int maxHp = player.GetMaxHitPoints();
+        int heartCount = maxHp / 2;
+        int fullHeartCount = hp / 2;
+        bool halfHeart = (hp & 1) != 0;
+        int x = canvas.Target.Width - heartCount * 10 - 4;
+
+        for (int i = 0; i < fullHeartCount; i += 1)
+        {
+            canvas.DrawImage(_hearts, Rect { X = 0, Y = 0, Width = 9, Height = 6 }, x, 2);
+            x += 10;
+        }
+
+        int emptyHeartCount = heartCount - fullHeartCount;
+
+        if (halfHeart)
+        {
+            canvas.DrawImage(_hearts, Rect { X = 9, Y = 0, Width = 9, Height = 6 }, x, 2);
+            x += 10;
+            emptyHeartCount -= 1;
+        }
+
+        for (int i = 0; i < emptyHeartCount; i += 1)
+        {
+            canvas.DrawImage(_hearts, Rect { X = 18, Y = 0, Width = 9, Height = 6 }, x, 2);
+            x += 10;
+        }
+    }
+}

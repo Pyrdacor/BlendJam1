@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 
 uint32 ParseHexColor(StringSlice str)
 {
@@ -27,4 +28,15 @@ uint32 ParseHexColor(StringSlice str)
     }
 
     return color;
+}
+
+Color BlendColors(Color color1, Color color2, double blendFactor)
+{
+    double sourceFactor = 1.0 - blendFactor;
+
+    int r = (int)Math.Round(color1.R * sourceFactor + color2.R * blendFactor);
+    int g = (int)Math.Round(color1.G * sourceFactor + color2.G * blendFactor);
+    int b = (int)Math.Round(color1.B * sourceFactor + color2.B * blendFactor);
+
+    return Color.FromArgb(color1.A, r, g, b);
 }

@@ -1,0 +1,81 @@
+enum DayTime : uint8
+{
+    Dusk,
+    Day,
+    Dawn,
+    Night    
+}
+
+const double SecondsPerIngameMinute = 0.1;
+
+struct Time
+{
+    int _hour;
+    double _minute;
+
+    static Time Create(int hour, int minute)
+    {
+        return new
+        {
+            _hour = hour % 24,
+            _minute = minute % 60
+        };
+    }
+
+    string GetTimeString()
+    {
+        return $"{_hour:D2}:{(int)_minute:D2}";
+    }
+
+    DayTime GetDaytime()
+    {
+        return _hour switch
+        {
+            < 6 => DayTime.Night,
+            < 8 => DayTime.Dusk,
+            < 18 => DayTime.Day,
+            < 20 => DayTime.Dawn,
+            _ => DayTime.Night
+        };
+    }
+
+    /// The factor how much the following daytime is blended in (0 to 1)
+    double GetDaytimeBlendFactor()
+    {
+        // 20:00 to 5:00 -> full night
+        if (_hour < 5 || _hour >= 20)
+            return 0.0;
+        
+        // 5:00 to 6:00 -> night to dusk
+        if (_hour < 6)
+            return _minute / 60.0;
+
+        // 7:00 to 8:00 -> dusk to day
+        if (_hour >= 7 && _hour < 8)
+            return _minute / 60.0;
+
+        // 17:00 to 18:00 -> day to dawn
+        if (_hour >= 17 && _hour < 18)
+            return _minute / 60.0;
+
+        // 19:00 to 20:00 -> dawn to night
+        if (_hour >= 19 && _hour < 20)
+            return _minute / 60.0;
+
+        // Rest is full dusk, day or dawn
+        return 0.0;
+    }
+
+    void Update(double seconds)
+    {
+        _minute += seconds / SecondsPerIngameMinute;
+
+        while (_minute >= 60)
+        {
+            _hour += 1;
+            _minute -= 60;
+        }
+
+        _hour = _hour % 24;
+    }
+}

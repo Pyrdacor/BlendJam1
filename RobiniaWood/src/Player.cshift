@@ -4,6 +4,9 @@ using System.Image;
 
 const double PrepareJumpTime = 0.05;
 const double LandTime = 0.08;
+const int MoveSpeed = 1;
+const int JumpSpeed = 1;
+const int FallSpeed = 2;
 
 enum PlayerState : uint8
 {
@@ -33,6 +36,9 @@ struct Player
     int _currentJumpHeight;
     int _jumpHeight; // how high can the player jump at max
     double _animationStartTime;
+    int _hitPoints;
+    int _maxHitPoints;
+    Point _spawnPosition;
 
     static Error<Player> Create(string imagePath)
     {
@@ -45,7 +51,9 @@ struct Player
             _state = PlayerState.Idle,
             _currentJumpHeight = 0,
             _jumpHeight = 32,
-            _animationStartTime = 0
+            _animationStartTime = 0,
+            _hitPoints = 6,
+            _maxHitPoints = 6
         };
     }
 
@@ -66,7 +74,17 @@ struct Player
         canvas.DrawImage(_image, Rect { X = (int)frame * 16, Y = 0, Width = 16, Height = 32 }, x, y, flip);
     }
 
-    Optional<TileType> GetTileType(int x, int y, const ref Level level, const ref Tileset tileset)
+    void SetSpawnPosition(Point position)
+    {
+        _spawnPosition = position;
+    }
+
+    void SetPosition(Point position)
+    {
+        _position = position;
+    }
+
+    Optional<TileType> _GetTileType(int x, int y, const ref Level level, const ref Tileset tileset)
     {
         int column = x / 16;
         int row = y / 16;
@@ -84,18 +102,18 @@ struct Player
         return validTile.GetType();
     }
 
-    Optional<TileType> GetTileTypeBeneathPlayer(int x, const ref Level level, const ref Tileset tileset)
+    Optional<TileType> _GetTileTypeBeneathPlayer(int x, const ref Level level, const ref Tileset tileset)
     {
-        return GetTileType(x, _position.Y, level, tileset);
+        return _GetTileType(x, _position.Y, level, tileset);
     }
 
-    bool IsPlatformBeneathPlayer(const ref Level level, const ref Tileset tileset)
+    bool _IsPlatformBeneathPlayer(const ref Level level, const ref Tileset tileset)
     {
-        if (GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType &&
+        if (_GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType &&
             leftType == TileType.Platform)
             return true;
 
-        return GetTileTypeBeneathPlayer(_position.X + 8, level, tileset) is TileType rightType &&
+        return _GetTileTypeBeneathPlayer(_position.X + 8, level, tileset) is TileType rightType &&
             rightType == TileType.Platform;
     }
 
@@ -103,12 +121,19 @@ struct Player
     {
         _time += seconds;
 
-        // TODO
         switch (_state)
         {
             case PlayerState.Idle:
                 break;
             case PlayerState.Walk:
+                if (!_IsPlatformBeneathPlayer(level, tileset))
+                {
+                    _state = PlayerState.Fall;
+                }
+                else
+                {
+                    _state = PlayerState.Idle;
+                }
                 break;
             case PlayerState.PrepareJump:
                 if (_animationStartTime == 0)
@@ -120,7 +145,7 @@ struct Player
                 if (_currentJumpHeight < _jumpHeight && _position.Y > 32)
                 {
                     _currentJumpHeight += 1;
-                    _position.Y -= 1;
+                    _position.Y -= JumpSpeed;
                 }
                 else
                 {
@@ -129,15 +154,19 @@ struct Player
                 }
                 break;
             case PlayerState.Fall:
-                if (_position.Y < (level.GetHeight() + 1) * 16 && !IsPlatformBeneathPlayer(level, tileset))
+                if (_position.Y >= (level.GetHeight() + 1) * 16)
                 {
-                    _position.Y += 1;
+                    Hurt(1);
+
+                    if (_hitPoints > 0)
+                        Respawn();
+                }
+                else if (_position.Y % 16 != 0 || !_IsPlatformBeneathPlayer(level, tileset))
+                {
+                    _position.Y += FallSpeed;
                 }
                 else
                 {
-                    if (_position.Y >= (level.GetHeight() + 1) * 16)
-                        Die();
-
                     _state = PlayerState.Land;
                     _animationStartTime = _time;
                 }
@@ -153,10 +182,22 @@ struct Player
         }
     }
 
-    void Move(int x)
+    void Move(int x, const ref Level level)
     {
-        _position.X += x;
+        if (x == 0)
+            return;
+
+        _position.X += x * MoveSpeed;
+
+        if (_position.X < 0)
+            _position.X = 0;
+        else if (_position.X > level.GetWidth() * 16 - 16)
+            _position.X = level.GetWidth() * 16 - 16;
+
         _lookLeft = x < 0;
+
+        if (_state == PlayerState.Idle)
+            _state = PlayerState.Walk;
     }
 
     void Jump()
@@ -168,9 +209,36 @@ struct Player
         }
     }
 
-    void Die()
+    void Hurt(int amount)
+    {
+        _hitPoints -= amount;
+
+        if (_hitPoints <= 0)
+        {
+            _hitPoints = 0;
+            _GameOver();
+        }
+    }
+
+    void Respawn()
+    {
+        // TODO: checkpoints etc
+        _position = _spawnPosition;
+        _state = PlayerState.Idle;
+    }
+
+    void _GameOver()
     {
         // TODO
-        _position = new { X = 16, Y = 12 * 16 };
+    }
+
+    int GetHitPoints()
+    {
+        return _hitPoints;
+    }
+
+    int GetMaxHitPoints()
+    {
+        return _maxHitPoints;
     }
 }

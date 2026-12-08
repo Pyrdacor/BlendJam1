@@ -24,17 +24,27 @@ void InitLevelPalette()
     }
 }
 
+/*
+    White pixel: Player spawn position
+    Black pixel: Map object / enemy (left to right, top to bottom indexed)
+    Transparent pixel: Nothing
+    Colored pixel: Matches a tile based on palette.txt
+ */
 struct Level
 {
     int _width;
     int _height;
     uint32[] _tileIndices;
-    // TODO: events / objects
+    Point _playerSpawnPosition;
+    Point[] _mapObjectPositions;
+    // TODO: events
 
     static Error<Level> FromFile(StringSlice filename)
     {
         var image = try Image.Load(filename);
         var tileIndices = new uint32[image.Width * image.Height];
+        var playerSpawnPosition = Point { X = 0, Y = 0 };
+        var mapObjectPositions = List<Point>.Create();
 
         for (int y = 0; y < image.Height; y += 1)
         {
@@ -42,7 +52,21 @@ struct Level
             {
                 int index = x + y * image.Width;
                 var pixelColor = image.Pixels[index];
-                tileIndices[index] = LevelPalette.TryGet(pixelColor) ?? 0;
+
+                if (pixelColor == 0xffffffff) // white
+                {
+                    playerSpawnPosition = Point { X = x * 16, Y = y * 16 };
+                    tileIndices[index] = 0;
+                }
+                else if (pixelColor == 0xff000000) // black
+                {
+                    mapObjectPositions.Add(Point { X = x * 16, Y = y * 16 });
+                    tileIndices[index] = 0;
+                }
+                else
+                {
+                    tileIndices[index] = LevelPalette.TryGet(pixelColor) ?? 0;
+                }
             }
         }
 
@@ -50,7 +74,9 @@ struct Level
         {
             _width = image.Width,
             _height = image.Height,
-            _tileIndices = tileIndices
+            _tileIndices = tileIndices,
+            _playerSpawnPosition = playerSpawnPosition,
+            _mapObjectPositions = mapObjectPositions.ToArray()
         };
     }
 
@@ -99,5 +125,15 @@ struct Level
     int GetHeight()
     {
         return _height;
+    }
+
+    Point GetPlayerSpawnPosition()
+    {
+        return _playerSpawnPosition;
+    }
+
+    Point[] GetMapObjectPositions()
+    {
+        return _mapObjectPositions;
     }
 }

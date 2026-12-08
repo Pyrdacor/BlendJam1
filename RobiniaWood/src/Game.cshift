@@ -8,37 +8,60 @@ struct Game
     Level _level;
     Tileset _tileset;
     Player _player;
+    UI _ui;
+    Time _time;
+    Sky _sky;
 
     static Error<Game> Create()
     {
         return new
         {
-            _level = try Level.FromFile("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\data\\level1.png"),
-            _tileset = try Tileset.FromFile("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\data\\tiles.csv", "C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\gfx\\tileset.png"),
-            _player = try Player.Create("C:\\Users\\Robert\\source\\repos\\Jams\\BlendJam1\\RobiniaWood\\gfx\\objects\\player.png")
+            _tileset = try Tileset.FromFile("data/tiles.csv", "gfx/tileset.png"),
+            _player = try Player.Create("gfx/objects/player.png"),
+            _ui = try UI.Create("gfx/ui/heart.png"),
+            _time = Time.Create(7, 0), // start at 7:00
+            _sky = Sky {}
         };
+    }
+
+    Error<void> SetLevel(int level)
+    {
+        _level = try Level.FromFile($"data/level{level}.png");
+
+        var playerSpawnPosition = _level.GetPlayerSpawnPosition();
+        playerSpawnPosition.Y += 16;
+
+        _player.SetSpawnPosition(playerSpawnPosition);
+        _player.SetPosition(playerSpawnPosition);
     }
 
     void Render(ref Canvas canvas)
     {
+        _sky.Render(ref canvas, _time);
         _level.Render(ref canvas, ref _tileset);
         _player.Render(ref canvas, 0);
+        _ui.Render(ref canvas, _player);
+
+        var font = Font.Tiny5x7();
+        canvas.Text(font, 8, 8, _time.GetTimeString(), Color.White());
     }
 
     void Update(const ref Input input, double seconds)
     {
+        _time.Update(seconds);
+
         if (input.IsDown(Key.Space))
         {
             _player.Jump();
         }
 
-        if (input.IsDown(Key.A))
+        if (input.IsDown(Key.A) || input.IsDown(Key.Left))
         {
-            _player.Move(-1);
+            _player.Move(-1, _level);
         }
-        else if (input.IsDown(Key.D))
+        else if (input.IsDown(Key.D) || input.IsDown(Key.Right))
         {
-            _player.Move(1);
+            _player.Move(1, _level);
         }
 
         _player.Update(_level, _tileset, seconds);
