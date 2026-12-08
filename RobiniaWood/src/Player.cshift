@@ -60,7 +60,7 @@ struct Player
     /// Map scroll is in full tiles
     void Render(ref Canvas canvas, int mapScroll)
     {
-        int x = mapScroll * 16 + _position.X;
+        int x = _position.X - mapScroll;
         int y = _position.Y - 32;
         var flip = _lookLeft ? Flip.Horizontal : Flip.None;
 
@@ -82,6 +82,11 @@ struct Player
     void SetPosition(Point position)
     {
         _position = position;
+    }
+
+    Point GetPosition()
+    {
+        return _position;
     }
 
     Optional<TileType> _GetTileType(int x, int y, const ref Level level, const ref Tileset tileset)

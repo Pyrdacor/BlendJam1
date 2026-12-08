@@ -64,7 +64,7 @@ int Main()
     var canvas = Canvas.Create(screen);
     var game = try Game.Create();
 
-    game.SetLevel(1);
+    try game.SetLevel(1);
     //var game = Game { Size = 16, Color = Color.FromRgb(0xF2B233u) };
     //game.Position = Vector2.Create((double)(Width - game.Size) / 2.0, (double)(Height - game.Size) / 2.0);
 

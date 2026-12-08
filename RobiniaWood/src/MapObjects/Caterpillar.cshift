@@ -1,0 +1,121 @@
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+Image CaterpillarImage;
+
+struct Caterpillar : IMapObject
+{
+    const int Width = 16;
+    const int Height = 7;
+    const int ImageWidth = 16;
+    const int ImageHeight = 16;
+    const int SightDistance = 19; // Full screen distance
+    const double FPS = 2;
+    const double TimeBeforeMove = 2.5;
+    const double MoveTime = 2.0;
+
+    int _frame;
+    double _frameTime;
+    Point _position;
+    Direction _direction;
+    double _time; // total seconds since spawn
+    double _lastMoveTime;
+    bool _moving;
+    int _targetX;
+    int _targetY;
+    int _sourceX;
+    int _sourceY;
+
+    static Error<void> Init(string filename)
+    {
+        CaterpillarImage = try Image.Load(filename);
+    }
+
+    /// x and y in tiles
+    static Caterpillar Spawn(int x, int y)
+    {
+        int spawnX = x * 16;
+        int spawnY = y * 16 + 16;
+
+        return new
+        {
+            _frame = 0,
+            _frameTime = 0.0,
+            _position = Point { X = spawnX, Y = spawnY },
+            _direction = Direction.Left,
+            _time = 0.0,
+            _lastMoveTime = 0.0,
+            _moving = false,
+            _targetX = spawnX,
+            _targetY = spawnY,
+            _sourceX = spawnX,
+            _sourceY = spawnY
+        };
+    }
+
+    void Update(double seconds, const ref Level level, const ref Player player)
+    {
+        // seconds is the time since the last frame
+        _time += seconds;
+
+        if (!_moving)
+        {
+            // check if it sees the player
+            var playerPosition = player.GetPosition();
+
+            if (Math.Abs(playerPosition.X - _position.X) > SightDistance * 16)
+                return;
+
+            _moving = true;
+            _lastMoveTime = _time;
+            _frameTime = 0.0;
+            _targetX = _direction switch
+            {
+                Direction.Left => _position.X - 16,
+                Direction.Right => _position.X + 16,
+                _ => _position.X
+            };
+            _targetY = _direction switch
+            {
+                Direction.Up => _position.Y - 16,
+                Direction.Down => _position.Y + 16,
+                _ => _position.Y
+            };
+            _sourceX = _position.X;
+            _sourceY = _position.Y;
+        }
+
+        double timeSinceLastMovement = _time - _lastMoveTime;
+
+        if (timeSinceLastMovement >= MoveTime)
+        {
+            _frameTime = 0;
+            _frame = 0;
+            _position.X = _targetX;
+            _position.Y = _targetY;
+        }
+        else
+        {
+            _frameTime += seconds;
+            _frame = (int)Math.Floor(_frameTime * FPS) % 2;
+
+            double moveFactor = timeSinceLastMovement / MoveTime;
+            int movedX = (int)Math.Round((_targetX - _sourceX) * moveFactor);
+            int movedY = (int)Math.Round((_targetY - _sourceY) * moveFactor);
+
+            _position.X = _sourceX + movedX;
+            _position.Y = _sourceY + movedY;
+        }
+
+        if (timeSinceLastMovement >= TimeBeforeMove)
+        {
+            _moving = false;
+        }
+    }
+
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        canvas.DrawImage(CaterpillarImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _position.X - mapScroll, _position.Y - ImageHeight);
+    }
+}

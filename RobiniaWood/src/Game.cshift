@@ -11,22 +11,26 @@ struct Game
     UI _ui;
     Time _time;
     Sky _sky;
+    int _mapScroll;
 
     static Error<Game> Create()
     {
+        try Caterpillar.Init("gfx/objects/caterpillar.png");
+
         return new
         {
             _tileset = try Tileset.FromFile("data/tiles.csv", "gfx/tileset.png"),
             _player = try Player.Create("gfx/objects/player.png"),
             _ui = try UI.Create("gfx/ui/heart.png"),
             _time = Time.Create(7, 0), // start at 7:00
-            _sky = Sky {}
+            _sky = Sky {},
+            _mapScroll = 0
         };
     }
 
     Error<void> SetLevel(int level)
     {
-        _level = try Level.FromFile($"data/level{level}.png");
+        _level = try Level.FromFile($"data/level{level}.png", $"data/level{level}.txt");
 
         var playerSpawnPosition = _level.GetPlayerSpawnPosition();
         playerSpawnPosition.Y += 16;
@@ -38,8 +42,8 @@ struct Game
     void Render(ref Canvas canvas)
     {
         _sky.Render(ref canvas, _time);
-        _level.Render(ref canvas, ref _tileset);
-        _player.Render(ref canvas, 0);
+        _level.Render(ref canvas, ref _tileset, _mapScroll);
+        _player.Render(ref canvas, _mapScroll);
         _ui.Render(ref canvas, _player);
 
         var font = Font.Tiny5x7();
@@ -65,5 +69,24 @@ struct Game
         }
 
         _player.Update(_level, _tileset, seconds);
+        _level.Update(seconds, _player);
+
+        var playerX = _player.GetPosition().X;
+        var maxMapScroll = Math.Max(0, (_level.GetWidth() - 20) * 16);
+
+        int playerDistFromCenter = playerX - (_mapScroll + 160);
+
+        if (Math.Abs(playerDistFromCenter) > 16) // respawn most likely
+        {
+            _mapScroll = Math.Clamp(playerX - 160, 0, maxMapScroll);
+        }
+        else if (_mapScroll < maxMapScroll && playerDistFromCenter > 8)
+        {
+            _mapScroll += 1;
+        }
+        else if (_mapScroll > 0 && playerDistFromCenter <= -8)
+        {
+            _mapScroll -= 1;
+        }
     }
 }

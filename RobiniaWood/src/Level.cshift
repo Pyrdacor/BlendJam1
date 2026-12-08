@@ -12,15 +12,13 @@ void InitLevelPalette()
 {
     LevelPalette = Dictionary<uint32, uint32>.Create();
 
-    LevelPalette.Add(0u, 0u); // Transparent is index 0
+    _ = LevelPalette.Add(0u, 0u); // Transparent is index 0
 
     for (int i = 0; i < LevelPaletteColorCount; i += 1)
     {
         var colorString = LevelPaletteLines[1 + i * 2];
 
-        Console.WriteLine(colorString);
-
-        LevelPalette.Add(ParseHexColor(colorString), (uint32)(1 + i));
+        _ = LevelPalette.Add(ParseHexColor(colorString), (uint32)(1 + i));
     }
 }
 
@@ -36,12 +34,14 @@ struct Level
     int _height;
     uint32[] _tileIndices;
     Point _playerSpawnPosition;
-    Point[] _mapObjectPositions;
+    MapObject[] _mapObjects;
     // TODO: events
 
-    static Error<Level> FromFile(StringSlice filename)
+    static Error<Level> FromFile(StringSlice designPath, StringSlice objectsPath)
     {
-        var image = try Image.Load(filename);
+        var image = try Image.Load(designPath);
+        var objectLines = try File.ReadAllLines(objectsPath);
+
         var tileIndices = new uint32[image.Width * image.Height];
         var playerSpawnPosition = Point { X = 0, Y = 0 };
         var mapObjectPositions = List<Point>.Create();
@@ -60,7 +60,7 @@ struct Level
                 }
                 else if (pixelColor == 0xff000000) // black
                 {
-                    mapObjectPositions.Add(Point { X = x * 16, Y = y * 16 });
+                    mapObjectPositions.Add(Point { X = x, Y = y });
                     tileIndices[index] = 0;
                 }
                 else
@@ -70,26 +70,67 @@ struct Level
             }
         }
 
+        var mapObjects = List<MapObject>.Create(mapObjectPositions.Count());
+        int index = 0;
+
+        foreach (StringSlice objectLine in objectLines)
+        {
+            objectLine = objectLine.Trim();
+
+            if (objectLine.Length == 0 || objectLine[0] == '#')
+                continue;
+
+            var parts = objectLine.Split(';');            
+            var type = (MapObjectType)(try string.ParseInt(parts[0]));
+
+            if (parts.Length > 1)
+            {
+                int eventId = try string.ParseInt(parts[1]);
+                // TODO...
+            }
+
+            mapObjects.Add(try _SpawnMapObject(type, mapObjectPositions[index]));
+            index += 1;
+        }
+
         return new
         {
             _width = image.Width,
             _height = image.Height,
             _tileIndices = tileIndices,
             _playerSpawnPosition = playerSpawnPosition,
-            _mapObjectPositions = mapObjectPositions.ToArray()
+            _mapObjects = mapObjects.ToArray()
         };
     }
 
-    void Render(ref Canvas canvas, const ref Tileset tileset)
+    static Error<MapObject> _SpawnMapObject(MapObjectType type, Point position)
+    {
+        switch (type)
+        {
+            case MapObjectType.Caterpillar:
+                return Caterpillar.Spawn(position.X, position.Y);
+            default:
+                return error("Invalid map object type");
+        }
+    }
+
+    void Render(ref Canvas canvas, const ref Tileset tileset, int mapScroll)
     {
         var image = tileset.GetImage();
         int tilesPerRow = image.Width / 16;
+        int width = Math.Min(_width, 20);
+        int drawX = -(mapScroll % 16);
+
+        if (_width > 20 && mapScroll % 16 != 0)
+        {
+            width += 1;
+        }
 
         for (int y = 0; y < _height; y += 1)
         {
-            for (int x = 0; x < _width; x += 1)
+            for (int x = 0; x < width; x += 1)
             {
-                var tileIndex = _tileIndices[x + y * _width];
+                var tileIndex = _tileIndices[x + mapScroll / 16 + y * _width];
 
                 if (tileIndex != 0)
                 {
@@ -101,9 +142,24 @@ struct Level
                     var sx = (tilesetIndex % tilesPerRow) * 16;
                     var sy = (tilesetIndex / tilesPerRow) * 16;
 
-                    canvas.DrawImage(image, Rect { X = sx, Y = sy, Width = 16, Height = 16 }, x * 16, y * 16);
+                    canvas.DrawImage(image, Rect { X = sx, Y = sy, Width = 16, Height = 16 }, drawX + x * 16, y * 16);
                 }
             }
+        }
+
+        foreach (const ref var mapObject in _mapObjects)
+        {
+            mapObject.Render(ref canvas, mapScroll);
+        }
+    }
+
+    void Update(double seconds, const ref Player player)
+    {
+        // TODO: tile animations
+
+        foreach (ref var mapObject in _mapObjects)
+        {
+            mapObject.Update(seconds, this, player);
         }
     }
 
@@ -132,8 +188,8 @@ struct Level
         return _playerSpawnPosition;
     }
 
-    Point[] GetMapObjectPositions()
+    MapObject[] GetMapObjects()
     {
-        return _mapObjectPositions;
+        return _mapObjects;
     }
 }

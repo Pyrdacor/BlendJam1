@@ -1,0 +1,17 @@
+enum MapObjectType : uint16
+{
+    // Runs slowly but can walk around platforms (even below and also walks up). Can walk out of level and vanish.
+    Caterpillar,
+    // Runs faster but can't run up walls. It stops at edges and returns.
+    Beetle,
+    // Stands only but shoots.
+    Cactus,
+    // Static hurting.
+    Fire
+}
+
+union MapObject : IMapObject
+{
+    Caterpillar
+    // TODO ...
+}

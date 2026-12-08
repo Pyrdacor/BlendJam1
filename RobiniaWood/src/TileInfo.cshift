@@ -85,7 +85,7 @@ struct Tileset
         {
             line = line.Trim();
 
-            if (line[0] == '#')
+            if (line.Length == 0 || line[0] == '#')
                 continue;
 
             var parts = line.Split(';');
