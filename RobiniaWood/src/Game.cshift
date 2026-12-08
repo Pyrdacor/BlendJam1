@@ -16,6 +16,8 @@ struct Game
     static Error<Game> Create()
     {
         try Caterpillar.Init("gfx/objects/caterpillar.png");
+        try Beetle.Init("gfx/objects/beetle.png");
+        try Bird.Init("gfx/objects/bird.png");
 
         return new
         {
@@ -61,11 +63,11 @@ struct Game
 
         if (input.IsDown(Key.A) || input.IsDown(Key.Left))
         {
-            _player.Move(-1, _level);
+            _player.Move(-1, _level, _tileset);
         }
         else if (input.IsDown(Key.D) || input.IsDown(Key.Right))
         {
-            _player.Move(1, _level);
+            _player.Move(1, _level, _tileset);
         }
 
         _player.Update(_level, _tileset, seconds);

@@ -109,6 +109,10 @@ struct Level
         {
             case MapObjectType.Caterpillar:
                 return Caterpillar.Spawn(position.X, position.Y);
+            case MapObjectType.Beetle:
+                return Beetle.Spawn(position.X, position.Y);
+            case MapObjectType.Bird:
+                return Bird.Spawn(position.X, position.Y);
             default:
                 return error("Invalid map object type");
         }

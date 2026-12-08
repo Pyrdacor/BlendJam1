@@ -1,11 +1,25 @@
 # Each line specifies a map object.
 # Black pixels mark their positions on the map.
-# Left before right pixels. Same x -> top before bottom.
 # Line format: type;event
 # For types see MapObject.cshift
 # Events are ids (0 = none), into eventsX.txt where X is the same as in levelX.txt
 
-# 12 caterpillars :-)
+# 13 birds
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+2;0
+
+# 12 caterpillars 
 0;0
 0;0
 0;0

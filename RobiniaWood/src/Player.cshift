@@ -187,20 +187,33 @@ struct Player
         }
     }
 
-    void Move(int x, const ref Level level)
+    void Move(int x, const ref Level level, const ref Tileset tileset)
     {
         if (x == 0)
             return;
 
-        _position.X += x * MoveSpeed;
-
-        if (_position.X < 0)
-            _position.X = 0;
-        else if (_position.X > level.GetWidth() * 16 - 16)
-            _position.X = level.GetWidth() * 16 - 16;
-
         _lookLeft = x < 0;
 
+        var newX = _position.X + x * MoveSpeed;
+
+        if (newX < 0 || newX > level.GetWidth() * 16 - 16)
+            return;
+
+        if (x < 0 &&
+            (_GetTileType(newX, _position.Y - 1, level, tileset) == TileType.Platform ||
+            _GetTileType(newX, _position.Y - 17, level, tileset) == TileType.Platform))
+        {
+            return;
+        }
+        else if (x > 0 &&
+            (_GetTileType(newX + 15, _position.Y - 1, level, tileset) == TileType.Platform ||
+            _GetTileType(newX + 15, _position.Y - 17, level, tileset) == TileType.Platform))
+        {
+            return;
+        }
+
+        _position.X = newX;
+        
         if (_state == PlayerState.Idle)
             _state = PlayerState.Walk;
     }

@@ -1,11 +1,8 @@
-- Falling without jumping (when running off a cliff)
-- Boundary checks of map in X direction and scroll map when moving left or right
-- More keys (arrow keys etc)
 - Main menu
 - Save and load
 - Config?
 - Mobile support?
 - Checkpoints
 - Lava, poison, etc
-- Enemies
+- Enemy damage
 - Level end (data center)

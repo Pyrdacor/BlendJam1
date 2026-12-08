@@ -4,6 +4,8 @@ enum MapObjectType : uint16
     Caterpillar,
     // Runs faster but can't run up walls. It stops at edges and returns.
     Beetle,
+    // Just flies from right to left
+    Bird,
     // Stands only but shoots.
     Cactus,
     // Static hurting.
@@ -12,6 +14,8 @@ enum MapObjectType : uint16
 
 union MapObject : IMapObject
 {
-    Caterpillar
+    Caterpillar,
+    Beetle,
+    Bird,
     // TODO ...
 }
