@@ -39,7 +39,7 @@ struct Bird : IMapObject
         };
     }
 
-    void Update(double seconds, const ref Level level, const ref Player player)
+    void Update(double seconds, const ref Level level, const ref Tileset tileset, const ref Player player)
     {
         // seconds is the time since the last frame
         _time += seconds;

@@ -12,6 +12,7 @@ struct Game
     Time _time;
     Sky _sky;
     int _mapScroll;
+    bool _jumpKeyDown;
 
     static Error<Game> Create()
     {
@@ -26,7 +27,8 @@ struct Game
             _ui = try UI.Create("gfx/ui/heart.png"),
             _time = Time.Create(7, 0), // start at 7:00
             _sky = Sky {},
-            _mapScroll = 0
+            _mapScroll = 0,
+            _jumpKeyDown = false
         };
     }
 
@@ -56,9 +58,15 @@ struct Game
     {
         _time.Update(seconds);
 
-        if (input.IsDown(Key.Space))
+        if (input.IsDown(Key.Space) || input.IsDown(Key.W) || input.IsDown(Key.Up))
         {
+            _jumpKeyDown = true;
             _player.Jump();
+        }
+        else if (_jumpKeyDown)
+        {
+            _jumpKeyDown = false;
+            _player.EndJump();
         }
 
         if (input.IsDown(Key.A) || input.IsDown(Key.Left))
@@ -71,7 +79,7 @@ struct Game
         }
 
         _player.Update(_level, _tileset, seconds);
-        _level.Update(seconds, _player);
+        _level.Update(seconds, _tileset, _player);
 
         var playerX = _player.GetPosition().X;
         var maxMapScroll = Math.Max(0, (_level.GetWidth() - 20) * 16);

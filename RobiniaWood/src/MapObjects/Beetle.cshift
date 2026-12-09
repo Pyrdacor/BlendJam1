@@ -10,10 +10,9 @@ struct Beetle : IMapObject
     const int Height = 9;
     const int ImageWidth = 16;
     const int ImageHeight = 16;
-    const int AggroDistance = 6;
+    const int SightDistance = 8;
     const double FPS = 2;
-    const double TimeBeforeMove = 2.5;
-    const double MoveTime = 2.0;
+    const double MoveTimePerBlock = 0.5;
 
     int _frame;
     double _frameTime;
@@ -24,6 +23,8 @@ struct Beetle : IMapObject
     bool _moving;
     int _targetX;
     int _targetY;
+    int _sourceX;
+    int _sourceY;
 
     static Error<void> Init(string filename)
     {
@@ -46,11 +47,13 @@ struct Beetle : IMapObject
             _lastMoveTime = 0.0,
             _moving = false,
             _targetX = spawnX,
-            _targetY = spawnY
+            _targetY = spawnY,
+            _sourceX = spawnX,
+            _sourceY = spawnY
         };
     }
 
-    void Update(double seconds, const ref Level level, const ref Player player)
+    void Update(double seconds, const ref Level level, const ref Tileset tileset, const ref Player player)
     {
         // seconds is the time since the last frame
         _time += seconds;
@@ -60,35 +63,88 @@ struct Beetle : IMapObject
             // check if it sees the player
             var playerPosition = player.GetPosition();
 
-            if (Math.Abs(playerPosition.X - _position.X) > AggroDistance * 16)
+            if (Math.Abs(playerPosition.X - _position.X) > SightDistance * 16)
                 return;
 
             _moving = true;
             _lastMoveTime = _time;
             _frameTime = 0.0;
+
+            _sourceX = _position.X;
+            _sourceY = _position.Y;
         }
 
         double timeSinceLastMovement = _time - _lastMoveTime;
 
-        if (timeSinceLastMovement >= MoveTime)
+        if (timeSinceLastMovement >= MoveTimePerBlock)
         {
             _frameTime = 0;
             _frame = 0;
+            _moving = false;
+
+            _position.X = _targetX;
+            _position.Y = _targetY;
+
+            PickNewDirection(level, tileset);
+
+            _targetX = _direction switch
+            {
+                Direction.Left => _position.X - 16,
+                Direction.Right => _position.X + 16,
+                _ => _position.X
+            };
+            _targetY = _direction switch
+            {
+                Direction.Up => _position.Y - 16,
+                Direction.Down => _position.Y + 16,
+                _ => _position.Y
+            };
         }
         else
         {
             _frameTime += seconds;
             _frame = (int)Math.Floor(_frameTime * FPS) % 2;
-        }
 
-        if (timeSinceLastMovement >= TimeBeforeMove)
+            double moveFactor = timeSinceLastMovement / MoveTimePerBlock;
+            int movedX = (int)Math.Round((_targetX - _sourceX) * moveFactor);
+            int movedY = (int)Math.Round((_targetY - _sourceY) * moveFactor);
+
+            _position.X = _sourceX + movedX;
+            _position.Y = _sourceY + movedY;
+        }
+    }
+
+    void PickNewDirection(const ref Level level, const ref Tileset tileset)
+    {
+        switch (_direction)
         {
-            _moving = false;
+            case Direction.Left:
+                if (_position.X <= 0 || IsTileAtPositionBlocking(_position.X - 1, _position.Y - 1, level, tileset) ||
+                    !IsTileAtPositionBlocking(_position.X - 1, _position.Y + 1, level, tileset))
+                {
+                    // If left is map border or blocking turn right.
+                    // Also if the lower left is non-blocking to avoid falling.
+                    _direction = Direction.Right;
+                }
+                break;
+            case Direction.Right:
+                if (_position.X >= level.GetWidth() * 16 - 16 || IsTileAtPositionBlocking(_position.X + 17, _position.Y - 1, level, tileset) ||
+                    !IsTileAtPositionBlocking(_position.X + 17, _position.Y + 1, level, tileset))
+                {
+                    // If right is map border or blocking turn left.
+                    // Also if the lower right is non-blocking to avoid falling.
+                    _direction = Direction.Left;
+                }
+                break;
+            default:
+                break;
         }
     }
 
     void Render(ref Canvas canvas, int mapScroll)
     {
-        canvas.DrawImage(BeetleImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _position.X - mapScroll, _position.Y - ImageHeight);
+        var flip = _direction == Direction.Left ? Flip.None : Flip.Horizontal;
+
+        canvas.DrawImage(BeetleImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _position.X - mapScroll, _position.Y - ImageHeight, flip);
     }
 }

@@ -157,13 +157,13 @@ struct Level
         }
     }
 
-    void Update(double seconds, const ref Player player)
+    void Update(double seconds, const ref Tileset tileset, const ref Player player)
     {
         // TODO: tile animations
 
         foreach (ref var mapObject in _mapObjects)
         {
-            mapObject.Update(seconds, this, player);
+            mapObject.Update(seconds, this, tileset, player);
         }
     }
 

@@ -2,6 +2,6 @@ using System.Graphics;
 
 interface IMapObject
 {
-    void Update(double seconds, const ref Level level, const ref Player player);
+    void Update(double seconds, const ref Level level, const ref Tileset tileset, const ref Player player);
     void Render(ref Canvas canvas, int mapScroll);
 }

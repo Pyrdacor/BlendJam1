@@ -19,6 +19,7 @@ struct Caterpillar : IMapObject
     double _frameTime;
     Point _position;
     Direction _direction;
+    Direction _lastDirection;
     double _time; // total seconds since spawn
     double _lastMoveTime;
     bool _moving;
@@ -26,6 +27,9 @@ struct Caterpillar : IMapObject
     int _targetY;
     int _sourceX;
     int _sourceY;
+    bool _newDirectionPicked;
+    bool _changeOrientation;
+    Flip _flip;
 
     static Error<void> Init(string filename)
     {
@@ -44,18 +48,25 @@ struct Caterpillar : IMapObject
             _frameTime = 0.0,
             _position = Point { X = spawnX, Y = spawnY },
             _direction = Direction.Left,
+            _lastDirection = Direction.Left,
             _time = 0.0,
             _lastMoveTime = 0.0,
             _moving = false,
             _targetX = spawnX,
             _targetY = spawnY,
             _sourceX = spawnX,
-            _sourceY = spawnY
+            _sourceY = spawnY,
+            _newDirectionPicked = false,
+            _changeOrientation = false,
+            _flip = Flip.None
         };
     }
 
-    void Update(double seconds, const ref Level level, const ref Player player)
+    void Update(double seconds, const ref Level level, const ref Tileset tileset, const ref Player player)
     {
+        if (_position.X <= -16)
+            return;
+
         // seconds is the time since the last frame
         _time += seconds;
 
@@ -68,20 +79,44 @@ struct Caterpillar : IMapObject
                 return;
 
             _moving = true;
-            _lastMoveTime = _time;
             _frameTime = 0.0;
-            _targetX = _direction switch
+
+            if (!_changeOrientation)
             {
-                Direction.Left => _position.X - 16,
-                Direction.Right => _position.X + 16,
-                _ => _position.X
-            };
-            _targetY = _direction switch
+                _lastMoveTime = _time;
+
+                _targetX = _direction switch
+                {
+                    Direction.Left => _position.X - 16,
+                    Direction.Right => _position.X + 16,
+                    _ => _position.X
+                };
+                _targetY = _direction switch
+                {
+                    Direction.Up => _position.Y - 16,
+                    Direction.Down => _position.Y + 16,
+                    _ => _position.Y
+                };
+            }
+            else
             {
-                Direction.Up => _position.Y - 16,
-                Direction.Down => _position.Y + 16,
-                _ => _position.Y
-            };
+                _lastMoveTime = _time + MoveTime / 2;
+
+                // Walk have in the last direction first, then swap orientation
+                _targetX = _lastDirection switch
+                {
+                    Direction.Left => _position.X - 8,
+                    Direction.Right => _position.X + 8,
+                    _ => _position.X
+                };
+                _targetY = _lastDirection switch
+                {
+                    Direction.Up => _position.Y - 8,
+                    Direction.Down => _position.Y + 8,
+                    _ => _position.Y
+                };
+            }
+
             _sourceX = _position.X;
             _sourceY = _position.Y;
         }
@@ -94,6 +129,32 @@ struct Caterpillar : IMapObject
             _frame = 0;
             _position.X = _targetX;
             _position.Y = _targetY;
+
+            // Change it and move
+            if (_changeOrientation)
+            {
+                _changeOrientation = false;
+                _lastMoveTime = _time;
+
+                _targetX = _direction switch
+                {
+                    Direction.Left => _position.X - 16,
+                    Direction.Right => _position.X + 16,
+                    _ => _position.X
+                };
+                _targetY = _direction switch
+                {
+                    Direction.Up => _position.Y - 16,
+                    Direction.Down => _position.Y + 16,
+                    _ => _position.Y
+                };
+            }
+            // Check where to go next
+            else if (!_newDirectionPicked)
+            {
+                _newDirectionPicked = true;
+                PickNewDirection(level, tileset);
+            }
         }
         else
         {
@@ -111,11 +172,63 @@ struct Caterpillar : IMapObject
         if (timeSinceLastMovement >= TimeBeforeMove)
         {
             _moving = false;
+            _newDirectionPicked = false;
+        }
+    }
+
+    void PickNewDirection(const ref Level level, const ref Tileset tileset)
+    {
+        return; // TODO
+        _lastDirection = _direction;
+
+        switch (_direction)
+        {
+            case Direction.Left:
+                if (_position.X <= 0)
+                    return; // keep going left
+                if (IsTileAtPositionBlocking(_position.X - 1, _position.Y - 1, level, tileset))
+                {
+                    if (!IsTileAtPositionBlocking(_position.X, _position.Y - 17, level, tileset))
+                    {
+                        // If left tile is blocking and upper tile is not, climb it
+                        _direction = Direction.Up;
+                        _changeOrientation = true;
+                    }
+                    else
+                    {
+                        // If left tile is blocking and upper tile is also, turn back
+                        _direction = Direction.Right;
+                    }
+                }
+                else if (!IsTileAtPositionBlocking(_position.X - 1, _position.Y + 1, level, tileset))
+                {
+                    // Left tile is free but so it the lower left, so climb down the edge
+                    _direction = Direction.Down;
+                    _changeOrientation = true;
+                }
+                break;
+            // TODO ...
+            default:
+                break;
         }
     }
 
     void Render(ref Canvas canvas, int mapScroll)
     {
-        canvas.DrawImage(CaterpillarImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _position.X - mapScroll, _position.Y - ImageHeight);
+        if (_position.X <= -16)
+            return;
+
+        int x = _position.X - mapScroll;
+        int y = _position.Y - ImageHeight;
+
+        switch (_flip)
+        {
+            case Flip.Vertical:
+            case Flip.Both:
+            default:
+                break;
+        }
+
+        canvas.DrawImage(CaterpillarImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, x, y, _flip);
     }
 }
