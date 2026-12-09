@@ -1,16 +1,83 @@
 using System.Drawing;
 using System.Graphics;
+using System.Image;
 
-const ReadOnlySlice<uint8> StripeHeights = [ 30, 28, 25, 22, 18, 15, 12, 10 ];
+const ReadOnlySlice<uint8> SkyStripeHeights = [ 30, 28, 25, 22, 18, 15, 12, 10 ];
+const int SkyHeight = 160; // NOTE: Should be the sum of all SkyStripeHeights
 
 const ReadOnlySlice<uint32> DuskColors = [ 0xff1b1f45, 0xff2e2756, 0xff4a2f63, 0xff6e3868, 0xff94436a, 0xffbc5462, 0xffe06e4f, 0xfff7974a ];
 const ReadOnlySlice<uint32> DayColors = [ 0xff2a5d9e, 0xff3567a8, 0xff4273b2, 0xff5281bc, 0xff6591c5, 0xff7ca3ce, 0xff97b7d8, 0xffb7cde2 ];
 const ReadOnlySlice<uint32> DawnColors = [ 0xff2b3a67, 0xff3f4c7c, 0xff5d5f8f, 0xff816f9a, 0xffa97f9e, 0xffcf929c, 0xffeca996, 0xfff8c78f ];
 const ReadOnlySlice<uint32> NightColors = [ 0xff03040b, 0xff050814, 0xff080c1c, 0xff0b1226, 0xff101a30, 0xff16223b, 0xff1e2c47, 0xff2a3954 ];
-ReadOnlySlice<ReadOnlySlice<uint32>> DaytimeColors = [DuskColors, DayColors, DawnColors, NightColors];
+const ReadOnlySlice<ReadOnlySlice<uint32>> DaytimeColors = [DuskColors, DayColors, DawnColors, NightColors];
+const ReadOnlySlice<uint32> SunColors = [ 0xffffb347, 0xfffff3b0, 0xffffd59a ];
 
 struct Sky
 {
+    static void _DrawMoon(ref Canvas canvas, const ref Circle circle, const ref Time time)
+    {
+        var cx = circle.CenterX;
+        var cy = circle.CenterY;
+        var r = circle.Radius;
+
+        int size = (int)Math.Ceiling(r) * 2 + 3;
+        int left = (int)Math.Floor(cx - r) - 1;
+        int top = (int)Math.Floor(cy - r) - 1;
+        double localX = cx - left;
+        double localY = cy - top;
+
+        Color moonColor = Color.FromArgb(255, 240, 240, 248);
+        Color shadowColor = Color.FromArgb(255, 176, 176, 184);
+        Color craterColor = Color.FromArgb(255, 200, 200, 208);
+
+        // The moon is drawn into an image of its own (local coordinates): a cut there lets the sky show through once
+        // the image is drawn over the sky. A cut on the screen itself changes nothing visible.
+        var moonImage = Image.Create(size, size);
+        var moonCanvas = Canvas.Create(moonImage);
+
+        // Moon shape
+        moonCanvas.FillCircle(localX, localY, r, moonColor);
+
+        // Shadow
+        var shadowImage = Image.Create(size, size);
+        var shadowCanvas = Canvas.Create(shadowImage);
+        shadowCanvas.FillCircle(localX, localY, r, shadowColor);
+        shadowCanvas.CutCircle(localX - 4, localY - 4, r);
+        moonCanvas.DrawImage(shadowImage, 0, 0);
+
+        int minutesPassed = time.GetTotalMinutesSince(21, 0);
+
+        if (minutesPassed >= 60 && minutesPassed < 420)
+        {
+            int amount = minutesPassed - 60;
+            craterColor.A = 255 - (uint8)Math.Round(255 * amount / 360.0);
+        }
+
+        // Add craters
+        double craterSize = r / 5;
+        moonCanvas.StrokeCircle(localX - craterSize * 2, localY - craterSize * 2, craterSize, 1, craterColor);
+        moonCanvas.StrokeCircle(localX + craterSize * 5 / 2, localY + craterSize * 5 / 2, craterSize, 1, craterColor);
+        craterSize = r / 6;
+        moonCanvas.StrokeCircle(localX + craterSize * 2, localY - craterSize * 3, craterSize, 1, craterColor);
+        moonCanvas.StrokeCircle(localX - craterSize * 3, localY + craterSize * 3, craterSize, 1, craterColor);
+        craterSize = r / 4;
+        moonCanvas.StrokeCircle(localX - craterSize / 2, localY + craterSize / 2, craterSize, 1, craterColor);
+
+        // Moon phase: cut away a part of the moon (craters and shadow included)
+        if (minutesPassed >= 90 && minutesPassed < 480)
+        {
+            double factor = Math.Min(1.0, (minutesPassed - 90) / 340.0);
+            double offsetX = 3 * r / 2 + 2;
+            double offsetY = r + 2;
+            double progressX = offsetX * factor;
+            double progressY = offsetY * factor;
+
+            moonCanvas.CutCircle(localX - 2 - offsetX + progressX, localY - 1 - offsetY + progressY, r);
+        }
+
+        canvas.DrawImage(moonImage, left, top);
+    }
+
     void Render(ref Canvas canvas, const ref Time time)
     {
         var daytime = time.GetDaytime();
@@ -32,10 +99,28 @@ struct Sky
 
         for (int i = 0; i < 8; i += 1)
         {
-            int height = StripeHeights[i];
+            int height = SkyStripeHeights[i];
 
             canvas.FillRect(Rect { X = 0, Y = y, Width = 320, Height = height }, Color.FromArgb(colors[i]));
             y += height;
+        }
+
+        var sunArea = time.GetSunArea(canvas.Target.Width);
+
+        if (sunArea is Circle area)
+        {
+            canvas.SetClip(new { X = 0, Y = 0, Width = canvas.Target.Width, Height = SkyHeight });
+            canvas.FillCircle(area.CenterX, area.CenterY, area.Radius, Color.FromArgb(SunColors[(int)daytime]));
+            canvas.SetClip(new { X = 0, Y = 0, Width = canvas.Target.Width, Height = canvas.Target.Height });
+        }
+
+        var moonArea = time.GetMoonArea(canvas.Target.Width);
+
+        if (moonArea is Circle area)
+        {
+            canvas.SetClip(new { X = 0, Y = 0, Width = canvas.Target.Width, Height = SkyHeight });
+            _DrawMoon(ref canvas, area, time);
+            canvas.SetClip(new { X = 0, Y = 0, Width = canvas.Target.Width, Height = canvas.Target.Height });
         }
     }
 }

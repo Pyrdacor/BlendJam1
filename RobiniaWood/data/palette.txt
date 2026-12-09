@@ -56,3 +56,7 @@ FF402800
 FFFF6000
 ; 28 hole_static
 FF604020
+; 29 checkpoint (inactive)
+FFFF00FF
+; 30 checkpoint (active)
+FFFF80FF

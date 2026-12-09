@@ -4,6 +4,7 @@ using System.Graphics;
 using System.Image;
 using System.IO;
 
+Random tileAnimationRandom = Random.Create(123);
 const ReadOnlySlice<string> LevelPaletteLines = embed_lines("data/palette.txt");
 const int LevelPaletteColorCount = LevelPaletteLines.Length / 2;
 Dictionary<uint32, uint32> LevelPalette;
@@ -22,6 +23,92 @@ void InitLevelPalette()
     }
 }
 
+struct TileAnimation
+{
+    TileFrameInfo[] _frames;
+    double _animationTime;
+    double _frameTime;
+    TileInfo _tileInfo;
+
+    static TileAnimation Create(TileInfo tileInfo)
+    {
+        var frames = tileInfo.GetFrames();
+
+        if (frames.Length == 1)
+        {
+            return new
+            {
+                _frames = frames,
+                _animationTime = 0,
+                _frameTime = 0,
+                _tileInfo = tileInfo
+            };
+        }
+        else
+        {
+            int animationTime = 0;
+
+            foreach (var frame in frames)
+                animationTime += frame.GetDuration();
+
+            return new
+            {
+                _frames = frames,
+                _animationTime = animationTime / 1000.0,
+                _frameTime = tileAnimationRandom.Next(0, animationTime) / 1000.0,
+                _tileInfo = tileInfo
+            };
+        }
+    }
+
+    void Render(ref Canvas canvas, Image tileset, int x, int y)
+    {                   
+        Optional<TileFrameInfo> frame = _frames[0];
+
+        if (_frames.Length > 1)
+        {
+            frame = _frames[^1];
+
+            double totalTime = 0.0;
+
+            foreach (ref var f in _frames)
+            {
+                totalTime += f.GetDuration() / 1000.0;
+
+                if (totalTime > _frameTime)
+                {
+                    frame = f;
+                    break;
+                }
+            }
+        }
+
+        if (frame is const ref TileFrameInfo f)
+        {
+            var tilesetIndex = f.GetTileIndex();
+            int tilesPerRow = tileset.Width / 16;
+            var sx = (tilesetIndex % tilesPerRow) * 16;
+            var sy = (tilesetIndex / tilesPerRow) * 16;
+
+            canvas.DrawImage(tileset, Rect { X = sx, Y = sy, Width = 16, Height = 16 }, x, y);
+        }
+    }
+
+    void Update(double seconds)
+    {
+        if (_frames.Length <= 1)
+            return;
+
+        _frameTime += seconds;
+        _frameTime %= _animationTime;
+    }
+
+    TileInfo GetTileInfo()
+    {
+        return _tileInfo;
+    }
+}
+
 /*
     White pixel: Player spawn position
     Black pixel: Map object / enemy (left to right, top to bottom indexed)
@@ -32,12 +119,12 @@ struct Level
 {
     int _width;
     int _height;
-    uint32[] _tileIndices;
+    Optional<TileAnimation>[] _tiles;
     Point _playerSpawnPosition;
     MapObject[] _mapObjects;
     // TODO: events
 
-    static Error<Level> FromFile(StringSlice designPath, StringSlice objectsPath)
+    static Error<Level> FromFiles(StringSlice designPath, StringSlice objectsPath, const ref Tileset tileset)
     {
         var image = try Image.Load(designPath);
         var objectLines = try File.ReadAllLines(objectsPath);
@@ -93,14 +180,33 @@ struct Level
             index += 1;
         }
 
+        var tiles = new Optional<TileAnimation>[tileIndices.Length];
+
+        for (int i = 0; i < tiles.Length; i += 1)
+        {
+            if (tileIndices[i] == 0)
+            {
+                tiles[i] = null;
+            }
+            else
+            {
+                tiles[i] = CreateTile(tileset, tileIndices[i]);
+            }
+        }
+
         return new
         {
             _width = image.Width,
             _height = image.Height,
-            _tileIndices = tileIndices,
+            _tiles = tiles,
             _playerSpawnPosition = playerSpawnPosition,
             _mapObjects = mapObjects.ToArray()
         };
+    }
+
+    static TileAnimation CreateTile(const ref Tileset tileset, uint32 tileIndex)
+    {
+        return TileAnimation.Create(tileset.GetTile((int)tileIndex - 1));
     }
 
     static Error<MapObject> _SpawnMapObject(MapObjectType type, Point position)
@@ -121,7 +227,6 @@ struct Level
     void Render(ref Canvas canvas, const ref Tileset tileset, int mapScroll)
     {
         var image = tileset.GetImage();
-        int tilesPerRow = image.Width / 16;
         int width = Math.Min(_width, 20);
         int drawX = -(mapScroll % 16);
 
@@ -134,19 +239,9 @@ struct Level
         {
             for (int x = 0; x < width; x += 1)
             {
-                var tileIndex = _tileIndices[x + mapScroll / 16 + y * _width];
-
-                if (tileIndex != 0)
+                if (_tiles[x + mapScroll / 16 + y * _width] is const ref TileAnimation tileAnimation)
                 {
-                    var tileInfo = tileset.GetTile((int)tileIndex - 1);
-                    
-                    // TODO: animations
-                    var frame = tileInfo.GetFrames()[0];
-                    var tilesetIndex = frame.GetTileIndex();
-                    var sx = (tilesetIndex % tilesPerRow) * 16;
-                    var sy = (tilesetIndex / tilesPerRow) * 16;
-
-                    canvas.DrawImage(image, Rect { X = sx, Y = sy, Width = 16, Height = 16 }, drawX + x * 16, y * 16);
+                    tileAnimation.Render(ref canvas, image, drawX + x * 16, y * 16);
                 }
             }
         }
@@ -157,9 +252,25 @@ struct Level
         }
     }
 
-    void Update(double seconds, const ref Tileset tileset, const ref Player player)
+    void Update(double seconds, const ref Tileset tileset, const ref Player player, int mapScroll)
     {
-        // TODO: tile animations
+        int width = Math.Min(_width, 20);
+
+        if (_width > 20 && mapScroll % 16 != 0)
+        {
+            width += 1;
+        }
+
+        for (int y = 0; y < _height; y += 1)
+        {
+            for (int x = 0; x < width; x += 1)
+            {
+                if (_tiles[x + mapScroll / 16 + y * _width] is ref TileAnimation tileAnimation)
+                {
+                    tileAnimation.Update(seconds);
+                }
+            }
+        }
 
         foreach (ref var mapObject in _mapObjects)
         {
@@ -169,12 +280,20 @@ struct Level
 
     Optional<TileInfo> GetTile(int x, int y, const ref Tileset tileset)
     {
-        var tileIndex = _tileIndices[x + y * _width];
+        var tile = _tiles[x + y * _width];
 
-        if (tileIndex == 0)
+        if (tile is not TileAnimation tileAnimation)
             return null;
 
-        return tileset.GetTile((int)tileIndex - 1);
+        return tileAnimation.GetTileInfo();
+    }
+
+    void SetTile(int x, int y, uint32 tileIndex, const ref Tileset tileset)
+    {
+        if (tileIndex == 0)
+            _tiles[x + y * _width] = null;
+        else
+            _tiles[x + y * _width] = CreateTile(tileset, tileIndex);
     }
 
     int GetWidth()

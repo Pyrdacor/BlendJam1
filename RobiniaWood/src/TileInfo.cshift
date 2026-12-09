@@ -12,7 +12,8 @@ enum TileType : uint8
     Fire,
     Ice,
     IceWater,
-    Poison,    
+    Poison,
+    Checkpoint
 }
 
 struct TileFrameInfo

@@ -27,6 +27,8 @@ datacenter_22;1;22:0
 datacenter_23;1;23:0
 dirt;1;26:0
 grass;2;27:0
-hole;2;31:2000;32:200
+hole;2;31:2000;32:750
 fire;5;29:200;30:200
 hole_static;2;31:0
+checkpoint;9;33:0
+checkpoint_active;9;34:0

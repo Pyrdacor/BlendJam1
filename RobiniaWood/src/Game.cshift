@@ -34,7 +34,7 @@ struct Game
 
     Error<void> SetLevel(int level)
     {
-        _level = try Level.FromFile($"data/level{level}.png", $"data/level{level}.txt");
+        _level = try Level.FromFiles($"data/level{level}.png", $"data/level{level}.txt", _tileset);
 
         var playerSpawnPosition = _level.GetPlayerSpawnPosition();
         playerSpawnPosition.Y += 16;
@@ -79,7 +79,7 @@ struct Game
         }
 
         _player.Update(_level, _tileset, seconds);
-        _level.Update(seconds, _tileset, _player);
+        _level.Update(seconds, _tileset, _player, _mapScroll);
 
         var playerX = _player.GetPosition().X;
         var maxMapScroll = Math.Max(0, (_level.GetWidth() - 20) * 16);

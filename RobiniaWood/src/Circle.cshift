@@ -1,0 +1,6 @@
+struct Circle
+{
+    double CenterX;
+    double CenterY;
+    double Radius;
+}

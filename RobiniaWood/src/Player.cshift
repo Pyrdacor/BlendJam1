@@ -147,7 +147,6 @@ struct Player
                     _state = PlayerState.Jump;
                 break;
             case PlayerState.Jump:
-                Console.WriteLine($"CJH: {_currentJumpHeight}, JH: {_jumpHeight}");
                 if (_currentJumpHeight < _jumpHeight && _position.Y >= 32 + JumpSpeed)
                 {
                     _currentJumpHeight += 1;
@@ -188,6 +187,21 @@ struct Player
                 break;
             default:
                 break;
+        }
+
+        int playerTileX = (_position.X + 8) / 16;
+
+        for (int y = 0; y < level.GetHeight(); y += 1)
+        {
+            if (IsTileACheckpoint(playerTileX, y, level, tileset))
+            {
+                const int ActiveCheckpointTileIndex = 31;
+
+                level.SetTile(playerTileX, y, ActiveCheckpointTileIndex, tileset);
+                _spawnPosition.X = playerTileX * 16 + 8;
+                _spawnPosition.Y = y * 16 + 16 ;
+                break;
+            }
         }
     }
 
@@ -232,7 +246,6 @@ struct Player
     {
         if (_state == PlayerState.PrepareJump || _state == PlayerState.Jump)
         {
-            Console.WriteLine($"{_state}, {_currentJumpHeight}");
             _currentJumpHeight += _jumpHeight / 2;
         }
     }

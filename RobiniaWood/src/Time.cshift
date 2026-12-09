@@ -1,3 +1,5 @@
+using System.Drawing;
+
 enum DayTime : uint8
 {
     Dusk,
@@ -64,6 +66,89 @@ struct Time
 
         // Rest is full dusk, day or dawn
         return 0.0;
+    }
+
+    Optional<Circle> GetSunArea(int screenWidth)
+    {
+        if (_hour < 6 || _hour >= 20)
+            return null; // no sun at night
+
+        const int maxRadius = SkyHeight / 4;
+        var circle = Circle { CenterX = screenWidth / 2 };
+
+        // sun's top Y raises from lower sky Y up to the top of the second sky stripe and stays there from 10 to 16
+        // the size starts big at SkyHeight / 3 and decreases to SkyHeight / 4
+        int secondSkyStripeY = SkyStripeHeights[0];
+
+        if (_hour >= 10 && _hour < 16)
+        {
+            circle.CenterY = secondSkyStripeY + maxRadius;
+            circle.Radius = maxRadius;
+        }
+        else if (_hour < 10)
+        {
+            // 6 to 10 are 4 * 60 = 240 minutes
+            var factor = GetTotalMinutesSince(6, 0) / 240.0;
+            circle.CenterY = SkyHeight - (SkyHeight - secondSkyStripeY) * factor + maxRadius;
+            circle.Radius = factor * maxRadius / 3 + maxRadius * 2 / 3;
+        }
+        else // 16 to 20
+        {
+            // 16 to 20 are 4 * 60 = 240 minutes
+            var factor = GetTotalMinutesSince(16, 0) / 240.0;
+            circle.CenterY = secondSkyStripeY + (SkyHeight - secondSkyStripeY) * factor + maxRadius;
+            circle.Radius = (1.0 - factor) * maxRadius / 3 + maxRadius * 2 / 3;
+        }
+
+        return circle;
+    }
+
+    Optional<Circle> GetMoonArea(int screenWidth)
+    {
+        if (_hour >= 5 && _hour < 21)
+            return null; // no moon between 5 and 21
+
+        const int radius = SkyHeight / 8;
+        int totalDistance = screenWidth + 2 * radius;
+        var circle = Circle { Radius = radius };
+
+        // moon keeps its size and wanders from left to right and a bit up and then down.
+        // it starts at 21 and moves right until 5, in total 8 hours.
+        // it rises 3 hours, stays at fixed Y 2 hours and then slowly moves down for 3 hours.
+        int y = SkyStripeHeights[0] + SkyStripeHeights[1] + SkyStripeHeights[2];
+        
+        int minutes = GetTotalMinutesSince(21, 0); // 0..479
+
+        circle.CenterX = -radius + totalDistance * minutes / 480.0;
+
+        if (minutes < 180)
+            circle.CenterY = y - radius * 2 * minutes / 180.0;
+        else if (minutes < 300)
+            circle.CenterY = y - radius * 2;
+        else
+            circle.CenterY = y - radius * 2 * (480 - minutes) / 180.0;
+
+        return circle;
+    }
+
+    int GetTotalMinutesSince(int hour, int minute)
+    {
+        const int day = 24 * 60;
+
+        int now = _hour * 60 + (int)_minute;
+        int then = ((hour * 60 + minute) % day + day) % day;
+
+        return ((now - then) % day + day) % day;
+    }
+
+    int GetTotalMinutesTo(int hour, int minute)
+    {
+        const int day = 24 * 60;
+
+        int now = _hour * 60 + (int)_minute;
+        int target = ((hour * 60 + minute) % day + day) % day;
+
+        return ((target - now) % day + day) % day;
     }
 
     void Update(double seconds)
