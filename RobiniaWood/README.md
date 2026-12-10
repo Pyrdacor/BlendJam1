@@ -1,6 +1,16 @@
 # Robinia Wood
 
-tbd (see Concept.md for now)
+Robinia Wood is a small 2D platformer written for the Blend Jam 1
+in a week from scratch without AI.
+
+Blend Jam 1 has the theme "Botany x Heist".
+
+*The plant people have no water anymore as strange thirsty 'things' appear everywhere.
+Robinia Wood, a plant warrior is on a mission to steal water from those 'things' to give it to the poor plants.*
+
+**[Play it in the browser](https://pyrdacor.github.io/BlendJam1/)**
+
+Download for **[Windows](https://github.com/Pyrdacor/BlendJam1/releases/download/v1.0/RobiniaWood-1.0-windows.zip)** or **[Linux](https://github.com/Pyrdacor/BlendJam1/releases/download/v1.0/RobiniaWood-1.0-linux.tar.gz)**
 
 ## Building for each system
 
@@ -12,8 +22,6 @@ tbd (see Concept.md for now)
 
 `cshiftc serve --open` shows the page in the browser and builds it again whenever a file changes.
 
-The workflow `.github/workflows/build.yml` builds all three on GitHub with each push; the results are the artifacts
-of the run.
 
 ## Disclaimer
 
