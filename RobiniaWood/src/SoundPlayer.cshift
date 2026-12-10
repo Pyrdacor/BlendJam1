@@ -146,6 +146,7 @@ struct SoundPlayer
         return effect switch
         {
             SoundEffect.Jump => 50,
+            SoundEffect.Break => 60,
             _ => 100
         };
     }
