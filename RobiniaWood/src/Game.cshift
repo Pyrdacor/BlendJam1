@@ -5,6 +5,7 @@ using System.Image;
 using System.IO;
 
 const string HighscoreFile = "highscore.txt";
+const ReadOnlySlice<string> ProjectFileLines = embed_lines("cshift.json");
 const double LevelTextTime = 2.0; // seconds "Level N" is shown at the start of a level
 const double LevelTextFadeTime = 0.5; // the last part of LevelTextTime, in which the text fades out
 const double IntroFadeTime = 0.6;
@@ -275,6 +276,20 @@ struct Game
 
         _DrawCentered(ref canvas, font, 180, "<Press Enter, Space or click to start>", Color.White());
         _DrawCentered(ref canvas, font, 194, "<Esc to quit>", Color.White());
+        _DrawCentered(ref canvas, font, 244, $"v{_GetVersion()}", Color.LightGray());
+    }
+
+    static StringSlice _GetVersion()
+    {
+        foreach (StringSlice line in ProjectFileLines)
+        {
+            var parts = line.Split('"');
+
+            if (parts.Length >= 4 && parts[1] == "version")
+                return parts[3];
+        }
+
+        return "1.0.0";
     }
 
     static void _DrawCentered(ref Canvas canvas, Font font, int y, StringSlice text, Color color)
