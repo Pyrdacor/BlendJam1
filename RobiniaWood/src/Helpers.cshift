@@ -41,6 +41,21 @@ Color BlendColors(Color color1, Color color2, double blendFactor)
     return Color.FromArgb(color1.A, r, g, b);
 }
 
+bool IsTileAtPositionADatacenterEntrance(int x, int y, const ref Level level, const ref Tileset tileset)
+{
+    return IsTileADatacenterEntrance(x / 16, y / 16, level, tileset);
+}
+
+bool IsTileADatacenterEntrance(int x, int y, const ref Level level, const ref Tileset tileset)
+{
+    if (x < 0 || x >= level.GetWidth())
+        return false;
+    if (y < 0 || y >= level.GetHeight())
+        return false;
+
+    return level.GetTile(x, y, tileset) is TileInfo tile && tile.GetType() == TileType.DatacenterEntrance;
+}
+
 bool IsTileAtPositionACheckpoint(int x, int y, const ref Level level, const ref Tileset tileset)
 {
     return IsTileACheckpoint(x / 16, y / 16, level, tileset);

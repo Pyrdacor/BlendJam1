@@ -7,6 +7,7 @@ const double LandTime = 0.08;
 const int MoveSpeed = 1;
 const int JumpSpeed = 1;
 const int FallSpeed = 2;
+const double InvulnerableTime = 1.5;
 
 enum PlayerState : uint8
 {
@@ -16,16 +17,30 @@ enum PlayerState : uint8
     Jump,
     Fall,
     Land,
-    Fly
+    Fly,
+    // Heist
+    Heist,
+    GotWater
 }
 
 enum PlayerFrame : uint8
 {
     Idle,
-    JumpAndLand
+    JumpAndLand,
+    Heist,
+    GotWater
 }
 
-// TODO: animations etc
+enum _HeistStep : uint8
+{
+    None,
+    Hide,
+    ComeOut,
+    ShowText,
+    Complete,
+    Done
+}
+
 struct Player
 {
     double _time;
@@ -38,7 +53,15 @@ struct Player
     double _animationStartTime;
     int _hitPoints;
     int _maxHitPoints;
+    double _invulnerableUntil; // no damage from map objects before this time (set by every hurt)
     Point _spawnPosition;
+    bool _visible;
+    bool _controllable;
+    _HeistStep _heistStep;
+    Optional<double> _heistStepTime; // when _heistStep runs
+    int _doorTileX;
+    int _doorTileY;
+    Optional<Text> _completeText;
 
     static Error<Player> Create(string imagePath)
     {
@@ -53,13 +76,79 @@ struct Player
             _jumpHeight = 40,
             _animationStartTime = 0,
             _hitPoints = 6,
-            _maxHitPoints = 6
+            _maxHitPoints = 6,
+            _invulnerableUntil = 0,
+            _visible = true,
+            _controllable = true
         };
+    }
+
+    void _NextHeistStep(double delay, _HeistStep step)
+    {
+        _heistStep = step;
+        _heistStepTime = _time + delay;
+    }
+
+    void _CheckHeistStep(const ref Level level, const ref Tileset tileset)
+    {
+        if (_heistStepTime is not double time || _time < time)
+            return;
+
+        _heistStepTime = null;
+
+        switch (_heistStep)
+        {
+            case _HeistStep.Hide:
+                _visible = false;
+                SetCompleteText("*klonk*!\n\n*huh*!\n\n*whooosh*!\n\n*zack*!", false);
+
+                const int DCLeftWindowTileIndex = 32;
+                const int DCRightWindowTileIndex = 33;
+                level.SetTile(_doorTileX - 1, _doorTileY - 2, DCLeftWindowTileIndex, tileset);
+                level.SetTile(_doorTileX + 2, _doorTileY - 2, DCRightWindowTileIndex, tileset);
+                _NextHeistStep(2.5, _HeistStep.ComeOut);
+                break;
+            case _HeistStep.ComeOut:
+                _completeText = null;
+                _state = PlayerState.GotWater;
+                _visible = true;
+                _NextHeistStep(1.5, _HeistStep.ShowText);
+                break;
+            case _HeistStep.ShowText:
+                SetCompleteText("Congratulations!\n\nYou stole water from the evil data center\nfor the poor plants who can't afford any.\n\nYou are a true hero!\n\n<Click or key to continue>", true);
+                _NextHeistStep(0, _HeistStep.Complete);
+                break;
+            default:
+                break;
+        }
+    }
+
+    void SetCompleteText(StringSlice text, bool colorCycle)
+    {
+        _completeText = Text.CreateCentered
+        (
+            text,
+            Font.Tiny5x7(),
+            Rect { X = 0, Y = 30, Width = 320, Height = 60 },
+            colorCycle ? [Color.Cyan(), Color.Green()] : [Color.White()],
+            true,
+            3.0
+        );
     }
 
     /// Map scroll is in full tiles
     void Render(ref Canvas canvas, int mapScroll)
     {
+        if (_completeText is ref Text text)
+            text.Render(ref canvas);
+
+        if (!_visible)
+            return;
+
+        // blink while invulnerable after a hit
+        if (_time < _invulnerableUntil && (int)(_time * 10) % 2 == 0)
+            return;
+
         int x = _position.X - mapScroll;
         int y = _position.Y - 32;
         var flip = _lookLeft ? Flip.Horizontal : Flip.None;
@@ -68,6 +157,8 @@ struct Player
         {
             PlayerState.PrepareJump => PlayerFrame.JumpAndLand,
             PlayerState.Land => PlayerFrame.JumpAndLand,
+            PlayerState.Heist => PlayerFrame.Heist,
+            PlayerState.GotWater => PlayerFrame.GotWater,
             _ => PlayerFrame.Idle,
         };
         
@@ -87,6 +178,12 @@ struct Player
     Point GetPosition()
     {
         return _position;
+    }
+
+    /// The area of the visible body in level pixels.
+    Rect GetHitbox()
+    {
+        return Rect { X = _position.X + 3, Y = _position.Y - 20, Width = 10, Height = 20 };
     }
 
     Optional<TileType> _GetTileType(int x, int y, const ref Level level, const ref Tileset tileset)
@@ -114,6 +211,9 @@ struct Player
 
     bool _IsPlatformBeneathPlayer(const ref Level level, const ref Tileset tileset)
     {
+        if (_position.Y % 16 != 0)
+            return false;
+
         if (_GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType &&
             leftType == TileType.Platform)
             return true;
@@ -122,9 +222,24 @@ struct Player
             rightType == TileType.Platform;
     }
 
-    void Update(const ref Level level, const ref Tileset tileset, double seconds)
+    void Update(const ref Level level, const ref Tileset tileset, double seconds, bool clicked, ref Game game)
     {
         _time += seconds;
+
+        if (_completeText is ref Text text)
+            text.Update(seconds);
+
+        _CheckHeistStep(level, tileset);
+
+        if (_heistStep == _HeistStep.Complete)
+        {
+            // Wait for click / key
+            if (clicked)
+            {
+                _heistStep = _HeistStep.Done;
+                _LevelCompleted(ref game);
+            }
+        }
 
         switch (_state)
         {
@@ -189,6 +304,8 @@ struct Player
                 break;
         }
 
+        _CheckMapObjectCollisions(level);
+
         int playerTileX = (_position.X + 8) / 16;
 
         for (int y = 0; y < level.GetHeight(); y += 1)
@@ -199,7 +316,19 @@ struct Player
 
                 level.SetTile(playerTileX, y, ActiveCheckpointTileIndex, tileset);
                 _spawnPosition.X = playerTileX * 16 + 8;
-                _spawnPosition.Y = y * 16 + 16 ;
+                _spawnPosition.Y = y * 16 + 16;
+                break;
+            }
+            else if (_heistStep == _HeistStep.None && IsTileADatacenterEntrance(playerTileX, y, level, tileset))
+            {
+                _controllable = false;
+                _position.X = playerTileX * 16 + 8;
+                _position.Y = y * 16 + 16;
+                _state = PlayerState.Heist;
+                _doorTileX = playerTileX;
+                _doorTileY = y;
+                SetCompleteText("Time for some action!", false);
+                _NextHeistStep(2.5, _HeistStep.Hide);
                 break;
             }
         }
@@ -207,6 +336,9 @@ struct Player
 
     void Move(int x, const ref Level level, const ref Tileset tileset)
     {
+        if (!_controllable)
+            return;
+
         if (x == 0)
             return;
 
@@ -234,6 +366,9 @@ struct Player
 
     void Jump()
     {
+        if (!_controllable)
+            return;
+
         if (_state <= PlayerState.Walk)
         {
             _state = PlayerState.PrepareJump;
@@ -244,15 +379,34 @@ struct Player
 
     void EndJump()
     {
+        if (!_controllable)
+            return;
+
         if (_state == PlayerState.PrepareJump || _state == PlayerState.Jump)
         {
             _currentJumpHeight += _jumpHeight / 2;
         }
     }
 
+    void _CheckMapObjectCollisions(const ref Level level)
+    {
+        if (!_visible || _hitPoints == 0 || _time < _invulnerableUntil)
+            return;
+
+        foreach (const ref var mapObject in level.GetMapObjects())
+        {
+            if (mapObject.CollidesWithPlayer(this))
+            {
+                Hurt(1);
+                return;
+            }
+        }
+    }
+
     void Hurt(int amount)
     {
         _hitPoints -= amount;
+        _invulnerableUntil = _time + InvulnerableTime;
 
         if (_hitPoints <= 0)
         {
@@ -263,7 +417,6 @@ struct Player
 
     void Respawn()
     {
-        // TODO: checkpoints etc
         _position = _spawnPosition;
         _state = PlayerState.Idle;
     }
@@ -271,6 +424,20 @@ struct Player
     void _GameOver()
     {
         // TODO
+    }
+
+    void _LevelCompleted(ref Game game)
+    {
+        _completeText = null;
+        _controllable = true;
+        _state = PlayerState.Idle;
+        _heistStep = _HeistStep.None;
+        _heistStepTime = null;
+
+        if (game.NextLevel() is error err)
+        {
+            Console.WriteLine($"Error loading next level: " + err.Message);
+        }
     }
 
     int GetHitPoints()

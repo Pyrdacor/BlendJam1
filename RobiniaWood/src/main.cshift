@@ -21,28 +21,13 @@ const double Speed = 120.0;   // pixels a second
 void Update(ref Game game, const ref Input input, double seconds)
 {
     game.Update(ref input, seconds);
-
-    var direction = Vector2.Zero();
-    if (input.IsDown(Key.Left) || input.IsDown(Key.A))
-        direction.X -= 1.0;
-    if (input.IsDown(Key.Right) || input.IsDown(Key.D))
-        direction.X += 1.0;
-    if (input.IsDown(Key.Up) || input.IsDown(Key.W))
-        direction.Y -= 1.0;
-    if (input.IsDown(Key.Down) || input.IsDown(Key.S))
-        direction.Y += 1.0;
-    /*game.Position = game.Position.Add(direction.Normalized().Scale(Speed * seconds));
-    game.Position.X = Math.Clamp(game.Position.X, 0.0, (double)(Width - game.Size));
-    game.Position.Y = Math.Clamp(game.Position.Y, 0.0, (double)(Height - Floor - game.Size));*/
 }
 
 /// Draws a frame.
 void Draw(ref Canvas canvas, Game game)
 {
     canvas.Clear(Color.FromRgb(0x1E2A44u));
-    canvas.FillRect(Rect.Create(0, Height - Floor, Width, Floor), Color.FromRgb(0x2F4F6Fu));   // the floor
-    //var p = game.Position.ToPoint();
-    //canvas.FillRect(Rect.Create(p.X, p.Y, game.Size, game.Size), game.Color);                  // the player
+    canvas.FillRect(Rect.Create(0, Height - Floor, Width, Floor), Color.FromRgb(0x2F4F6Fu));
     canvas.Text(Font.Tiny5x7(), 4, 4, "RobiniaWood", Color.White());
 
     game.Render(ref canvas);
@@ -65,8 +50,6 @@ int Main()
     var game = try Game.Create();
 
     try game.SetLevel(1);
-    //var game = Game { Size = 16, Color = Color.FromRgb(0xF2B233u) };
-    //game.Position = Vector2.Create((double)(Width - game.Size) / 2.0, (double)(Height - game.Size) / 2.0);
 
     while (window.Update())
     {

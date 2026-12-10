@@ -8,6 +8,8 @@ enum MapObjectType : uint16
     Bird,
     // Stands only but shoots.
     Cactus,
+    // Projectiles fired by the cactus.
+    CactusNeedle,
     // Static hurting.
     Fire
 }
@@ -17,5 +19,7 @@ union MapObject : IMapObject
     Caterpillar,
     Beetle,
     Bird,
+    Cactus,
+    CactusNeedle
     // TODO ...
 }

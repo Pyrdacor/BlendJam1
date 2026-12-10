@@ -1,0 +1,93 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+Image CactusNeedleImage;
+
+struct CactusNeedle : IMapObject
+{
+    const int Width = 8;
+    const int Height = 5;
+    const int MaxFlyDistance = 10 * 16;
+    const double PixelsPerSecond = 40;
+
+    double _x;
+    double _y;
+    double _flyDistance;
+    Direction _direction;
+
+    static Error<void> Init(string filename)
+    {
+        CactusNeedleImage = try Image.Load(filename);
+    }
+
+    /// x and y in pixels (the cactus shoots from its own position)
+    static CactusNeedle Spawn(int x, int y, Direction direction)
+    {
+        return new
+        {
+            _x = x,
+            _y = y,
+            _flyDistance = 0.0,
+            _direction = direction
+        };
+    }
+
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    {
+        if (_flyDistance >= MaxFlyDistance)
+        {
+            // delete
+            return false;
+        }
+
+        // hit the player: vanish (the player updates first and takes the damage itself)
+        if (CollidesWithPlayer(player))
+            return false;
+
+        double moveDistance = PixelsPerSecond * seconds;
+        _flyDistance += moveDistance;
+
+        switch (_direction)
+        {
+            case Direction.Left:
+                _x -= moveDistance;
+                if (_x <= -Width) // out of screen -> delete
+                    return false;
+                break;
+            case Direction.Right:
+                _x += moveDistance;
+                if (_x >= level.GetWidth() * 16) // out of screen -> delete
+                    return false;
+                break;
+            case Direction.Up:
+                _y -= moveDistance;
+                if (_y <= -Height) // out of screen -> delete
+                    return false;
+                break;
+            case Direction.Down:
+                _y += moveDistance;
+                if (_y >= level.GetHeight() * 16) // out of screen -> delete
+                    return false;
+                break;
+        }
+
+        return true;
+    }
+
+    bool CollidesWithPlayer(const ref Player player)
+    {
+        var hitbox = Rect { X = (int)Math.Round(_x), Y = (int)Math.Round(_y), Width = Width, Height = Height };
+
+        return hitbox.Intersects(player.GetHitbox());
+    }
+
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        var flip = _direction == Direction.Left ? Flip.Horizontal : Flip.None;
+        var rotation = _direction == Direction.Up ? Rotation.Left90 : Rotation.None;
+
+        canvas.DrawImage(CactusNeedleImage, Rect { X = 0, Y = 0, Width = Width, Height = Height}, (int)Math.Round(_x) - mapScroll, (int)Math.Round(_y), flip, rotation);
+    }
+}

@@ -39,7 +39,7 @@ struct Bird : IMapObject
         };
     }
 
-    void Update(double seconds, const ref Level level, const ref Tileset tileset, const ref Player player)
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
     {
         // seconds is the time since the last frame
         _time += seconds;
@@ -48,12 +48,24 @@ struct Bird : IMapObject
 
         int width = level.GetWidth() * 16;
         _x = (_spawnPosition.X - (int)Math.Round((PixelsPerSecond * _time)) % width + width) % width;
+
+        return true;
+    }
+
+    int _GetY()
+    {
+        return _spawnPosition.Y + 8 - (int)(Math.Sin(_phase * Math.PI / 360.0 + 2 * PixelsPerSecond * _time * Math.PI / 180.0) * 8);
+    }
+
+    bool CollidesWithPlayer(const ref Player player)
+    {
+        var hitbox = Rect { X = _x, Y = _GetY(), Width = Width, Height = Height };
+
+        return hitbox.Intersects(player.GetHitbox());
     }
 
     void Render(ref Canvas canvas, int mapScroll)
     {
-        int y = _spawnPosition.Y + 8 - (int)(Math.Sin(_phase * Math.PI / 360.0 + 2 * PixelsPerSecond * _time * Math.PI / 180.0) * 8);
-
-        canvas.DrawImage(BirdImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _x - mapScroll, y);
+        canvas.DrawImage(BirdImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _x - mapScroll, _GetY());
     }
 }

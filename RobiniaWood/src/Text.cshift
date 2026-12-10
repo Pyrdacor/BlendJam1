@@ -1,0 +1,102 @@
+using System.Drawing;
+using System.Graphics;
+
+struct TextLine
+{
+    StringSlice Text;
+    Point Position;
+}
+
+struct Text
+{
+    Color[] _colors;
+    TextLine[] _textLines;
+    Font _font;
+    double _time;
+    double _timePerFrame;
+    bool _shadow;
+
+    static Text Create(StringSlice text, Font font, Point position, Color[] colors, bool shadow, double fps)
+    {
+        var lines = text.Split('\n');
+        var textLines = new TextLine[lines.Length];
+
+        for (int i = 0; i < textLines.Length; i += 1)
+        {
+            textLines[i] = new { Text = lines[i], Position = Point { X = position.X, Y = position.Y + i * font.LineHeight() }};
+        }
+
+        return new
+        {
+            _textLines = textLines,
+            _colors = colors,
+            _font = font,
+            _timePerFrame = 1.0 / fps,
+            _shadow = shadow
+        };
+    }
+
+    static Text Create(StringSlice text, Font font, Point position, Color[] colors, bool shadow)
+    {
+        return Create(text, font, position, colors, shadow, 1.0);
+    }
+
+    static Text CreateCentered(StringSlice text, Font font, Rect area, Color[] colors, bool shadow, double fps)
+    {
+        var lines = text.Split('\n');
+        int width = 0;
+
+        for (int i = 0; i < lines.Length; i += 1)
+        {
+            int lineWidth = font.Measure(lines[i]);
+
+            if (lineWidth > width)
+                width = lineWidth;
+        }
+
+        int height = lines.Length * font.LineHeight();
+
+        int x = area.X + area.Width / 2 - width / 2;
+        int y = area.Y + area.Height / 2 - height / 2;
+
+        return Text.Create(text, font, Point { X = x, Y = y }, colors, shadow, fps);
+    }
+
+    static Text CreateCentered(StringSlice text, Font font, Rect area, Color[] colors, bool shadow)
+    {
+        return CreateCentered(text, font, area, colors, shadow, 1.0);
+    }
+
+    void Update(double seconds)
+    {
+        _time += seconds;
+    }
+
+    void Render(ref Canvas canvas)
+    {
+        if (_colors.Length == 0)
+            return;
+
+        Color color;
+
+        if (_colors.Length == 1)
+        {
+            color = _colors[0];
+        }
+        else
+        {
+            double fullCycleTime = _colors.Length * _timePerFrame;
+            double timeInCycle = _time % fullCycleTime;
+            int colorIndex = (int)Math.Floor(timeInCycle / _timePerFrame);
+            color = _colors[colorIndex];
+        }
+
+        foreach (const ref var line in _textLines)
+        {
+            if (_shadow)
+                canvas.Text(_font, line.Position.X + 1, line.Position.Y + 1, line.Text, Color.Black());
+
+            canvas.Text(_font, line.Position.X, line.Position.Y, line.Text, color);
+        }        
+    }
+}

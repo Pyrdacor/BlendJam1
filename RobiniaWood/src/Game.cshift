@@ -5,6 +5,7 @@ using System.Image;
 
 struct Game
 {
+    int _levelNumber;
     Level _level;
     Tileset _tileset;
     Player _player;
@@ -19,6 +20,8 @@ struct Game
         try Caterpillar.Init("gfx/objects/caterpillar.png");
         try Beetle.Init("gfx/objects/beetle.png");
         try Bird.Init("gfx/objects/bird.png");
+        try Cactus.Init("gfx/objects/cactus.png");
+        try CactusNeedle.Init("gfx/objects/cactus_needle.png");
 
         return new
         {
@@ -34,6 +37,7 @@ struct Game
 
     Error<void> SetLevel(int level)
     {
+        _levelNumber = level;
         _level = try Level.FromFiles($"data/level{level}.png", $"data/level{level}.txt", _tileset);
 
         var playerSpawnPosition = _level.GetPlayerSpawnPosition();
@@ -41,6 +45,11 @@ struct Game
 
         _player.SetSpawnPosition(playerSpawnPosition);
         _player.SetPosition(playerSpawnPosition);
+    }
+
+    Error<void> NextLevel()
+    {
+        try SetLevel(_levelNumber + 1);
     }
 
     void Render(ref Canvas canvas)
@@ -78,7 +87,7 @@ struct Game
             _player.Move(1, _level, _tileset);
         }
 
-        _player.Update(_level, _tileset, seconds);
+        _player.Update(_level, _tileset, seconds, input.Keys.Count() > 0 || input.MouseDown || input.RightDown, ref this);
         _level.Update(seconds, _tileset, _player, _mapScroll);
 
         var playerX = _player.GetPosition().X;

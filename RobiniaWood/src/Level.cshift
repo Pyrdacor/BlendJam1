@@ -122,6 +122,7 @@ struct Level
     Optional<TileAnimation>[] _tiles;
     Point _playerSpawnPosition;
     MapObject[] _mapObjects;
+    List<MapObject> _newMapObjects;
     // TODO: events
 
     static Error<Level> FromFiles(StringSlice designPath, StringSlice objectsPath, const ref Tileset tileset)
@@ -200,7 +201,8 @@ struct Level
             _height = image.Height,
             _tiles = tiles,
             _playerSpawnPosition = playerSpawnPosition,
-            _mapObjects = mapObjects.ToArray()
+            _mapObjects = mapObjects.ToArray(),
+            _newMapObjects = List<MapObject>.Create()
         };
     }
 
@@ -219,9 +221,16 @@ struct Level
                 return Beetle.Spawn(position.X, position.Y);
             case MapObjectType.Bird:
                 return Bird.Spawn(position.X, position.Y);
+            case MapObjectType.Cactus:
+                return Cactus.Spawn(position.X, position.Y);
             default:
                 return error("Invalid map object type");
         }
+    }
+
+    void AddMapObjects(MapObject[] mapObjects)
+    {
+        _newMapObjects.AddRange(mapObjects);
     }
 
     void Render(ref Canvas canvas, const ref Tileset tileset, int mapScroll)
@@ -272,9 +281,24 @@ struct Level
             }
         }
 
-        foreach (ref var mapObject in _mapObjects)
+        int count = 0;
+
+        for (int i = 0; i < _mapObjects.Length; i += 1)
         {
-            mapObject.Update(seconds, this, tileset, player);
+            if (_mapObjects[i].Update(seconds, ref this, tileset, player))
+            {
+                // keep it -> move it forward over the deleted ones
+                if (count != i)
+                    _mapObjects[count] = _mapObjects[i];
+
+                count += 1;
+            }
+        }
+
+        if (count < _mapObjects.Length || _newMapObjects.Count() > 0)
+        {
+            _mapObjects = [.._mapObjects[0..count], .._newMapObjects.ToArray()];
+            _newMapObjects.Clear();
         }
     }
 

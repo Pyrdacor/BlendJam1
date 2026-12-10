@@ -2,7 +2,8 @@
 - Save and load
 - Config?
 - Mobile support?
-- Checkpoints
 - Lava, poison, etc
 - Enemy damage
-- Level end (data center)
+- End of last level / outro
+- Game over (died)
+- Sound and music

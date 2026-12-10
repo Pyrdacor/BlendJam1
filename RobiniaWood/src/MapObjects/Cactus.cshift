@@ -1,0 +1,88 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+Image CactusImage;
+
+struct Cactus : IMapObject
+{
+    const int Width = 16;
+    const int Height = 25;
+    const int ImageWidth = 16;
+    const int ImageHeight = 32;
+    const double ShootDelay = 3.0;
+    const double ShootFrame1Time = 1.0;
+    const double ShootFrame2Time = 1.0;
+    const double ShootFrame3Time = 0.2;
+
+    int _frame;
+    Point _spawnPosition;
+    double _time; // total seconds since spawn
+    bool _shot;
+
+    static Error<void> Init(string filename)
+    {
+        CactusImage = try Image.Load(filename);
+    }
+
+    /// x and y in tiles
+    static Cactus Spawn(int x, int y)
+    {
+        return new
+        {
+            _frame = 0,
+            _spawnPosition = Point { X = x * 16, Y = y * 16 + 16 - ImageHeight },
+            _time = 0.0,
+            _shot = false
+        };
+    }
+
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    {
+        // seconds is the time since the last frame
+        _time += seconds;
+
+        double frameTime = _time % (ShootDelay + ShootFrame1Time + ShootFrame2Time + ShootFrame3Time);
+
+        if (frameTime < ShootDelay)
+        {
+            _frame = 0;
+            _shot = false;
+        }
+        else if (frameTime > ShootDelay + ShootFrame1Time + ShootFrame2Time)
+        {
+            _frame = 0;
+            
+            if (!_shot)
+            {
+                int x = _spawnPosition.X;
+                int y = _spawnPosition.Y;
+                var leftNeedle = CactusNeedle.Spawn(x - 8 + 4, y + ImageHeight / 2 - 2, Direction.Left);
+                var rightNeedle = CactusNeedle.Spawn(x + ImageWidth - 4, y + ImageHeight / 2 - 2, Direction.Right);
+                var topNeedle = CactusNeedle.Spawn(x + ImageWidth / 2, y + ImageHeight - Height + 4, Direction.Up);
+                level.AddMapObjects([leftNeedle, rightNeedle, topNeedle]);
+                _shot = true;
+            }
+        }
+        else
+        {
+            _frame = frameTime < ShootDelay + ShootFrame1Time ? 1 : 2;            
+        }
+
+        return true;
+    }
+
+    bool CollidesWithPlayer(const ref Player player)
+    {
+        // the cactus fills the lower Height pixels of its image
+        var hitbox = Rect { X = _spawnPosition.X, Y = _spawnPosition.Y + ImageHeight - Height, Width = Width, Height = Height };
+
+        return hitbox.Intersects(player.GetHitbox());
+    }
+
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        canvas.DrawImage(CactusImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _spawnPosition.X - mapScroll, _spawnPosition.Y);
+    }
+}

@@ -60,3 +60,7 @@ FF604020
 FFFF00FF
 ; 30 checkpoint (active)
 FFFF80FF
+; 31 data center left window
+FFFF81FF
+; 32 data center right window
+FFFF82FF
