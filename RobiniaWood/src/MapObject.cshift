@@ -11,7 +11,9 @@ enum MapObjectType : uint16
     // Projectiles fired by the cactus.
     CactusNeedle,
     // Static hurting.
-    Fire
+    Fire,
+    // Can be collected and fills up one heart.
+    Heart
 }
 
 union MapObject : IMapObject
@@ -20,6 +22,7 @@ union MapObject : IMapObject
     Beetle,
     Bird,
     Cactus,
-    CactusNeedle
+    CactusNeedle,
+    Heart
     // TODO ...
 }

@@ -223,6 +223,8 @@ struct Level
                 return Bird.Spawn(position.X, position.Y);
             case MapObjectType.Cactus:
                 return Cactus.Spawn(position.X, position.Y);
+            case MapObjectType.Heart:
+                return Heart.Spawn(position.X, position.Y);
             default:
                 return error("Invalid map object type");
         }
@@ -261,7 +263,7 @@ struct Level
         }
     }
 
-    void Update(double seconds, const ref Tileset tileset, const ref Player player, int mapScroll)
+    void Update(double seconds, const ref Tileset tileset, ref Player player, int mapScroll)
     {
         int width = Math.Min(_width, 20);
 
@@ -285,7 +287,7 @@ struct Level
 
         for (int i = 0; i < _mapObjects.Length; i += 1)
         {
-            if (_mapObjects[i].Update(seconds, ref this, tileset, player))
+            if (_mapObjects[i].Update(seconds, ref this, tileset, ref player))
             {
                 // keep it -> move it forward over the deleted ones
                 if (count != i)

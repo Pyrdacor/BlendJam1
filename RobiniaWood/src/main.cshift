@@ -17,54 +17,52 @@ const int Scale = 3;
 const int Floor = 0;          // the height of the floor
 const double Speed = 120.0;   // pixels a second
 
-/// Moves the rectangle with the keys; `seconds` is the time since the last frame.
 void Update(ref Game game, const ref Input input, double seconds)
 {
     game.Update(ref input, seconds);
 }
 
-/// Draws a frame.
 void Draw(ref Canvas canvas, Game game)
 {
-    canvas.Clear(Color.FromRgb(0x1E2A44u));
-    canvas.FillRect(Rect.Create(0, Height - Floor, Width, Floor), Color.FromRgb(0x2F4F6Fu));
-    canvas.Text(Font.Tiny5x7(), 4, 4, "RobiniaWood", Color.White());
+    canvas.Clear(Color.FromRgb(0x161300u));
 
     game.Render(ref canvas);
 }
 
 int Main()
 {
-    var opened = Window.Open("RobiniaWood", Width * Scale, Height * Scale);
+    var opened = Window.Open("Robinia Wood", Width * Scale, Height * Scale);
     if (opened is not Window window)
     {
         Console.WriteErrorLine("cannot open the window: " + opened.Message);
         return 1;
     }
     window.SetFrameRate(60);
-    var sound = Sound.Open();
+    Sounds = try SoundPlayer.Open();
 
     InitLevelPalette();
     var screen = Image.Create(Width, Height);
     var canvas = Canvas.Create(screen);
     var game = try Game.Create();
 
-    try game.SetLevel(1);
-
     while (window.Update())
     {
         var input = window.Input();
         if (input.JustPressed(Key.Escape))
-            break;
+        {
+            // Esc in the game goes back to the menu, in the menu it quits
+            if (game.IsInMenu())
+                break;
+
+            game.ReturnToMenu();
+        }
         Update(ref game, input, window.DeltaTime());
-        if (input.JustPressed(Key.Space))
-            sound.Beep(660.0, 0.15);
-        sound.Update();
+        Sounds.Update(window.DeltaTime());
         Draw(ref canvas, game);
         window.ShowScaled(screen);
     }
 
-    sound.Close();
+    Sounds.Close();
     window.Close();
     return 0;
 }

@@ -1,0 +1,278 @@
+using System.Audio;
+using System.IO;
+
+enum SoundEffect : uint8
+{
+    Break,
+    CactusShoot,
+    Checkpoint,
+    Hit,
+    Huh,
+    Jump,
+    Swoosh,
+    Hurt,
+    Fanfare,
+    GameOver,
+    PowerUp
+}
+
+const int SoundEffectCount = 11;
+const int SoundSampleRate = 44100;
+const int MaxVoices = 8; // sounds that play at the same time
+const int MaxQueuedSounds = 8;
+
+SoundPlayer Sounds;
+
+struct _Voice
+{
+    int Sound;
+    int Position;
+    bool Active;
+}
+
+struct _QueuedSound
+{
+    SoundEffect Effect;
+    double StartTime;
+    bool Waiting;
+}
+
+struct SoundPlayer
+{
+    AudioOutput _output;
+    bool _open;
+    int16[][] _sounds;
+    _Voice[] _voices;
+    _QueuedSound[] _queue;
+    double _time;
+
+    /// Loads the sounds from `sound/*.wav` (16-bit mono PCM at 44100 Hz) and opens the output.
+    static Error<SoundPlayer> Open()
+    {
+        var sounds = new int16[SoundEffectCount][];
+
+        for (int i = 0; i < SoundEffectCount; i += 1)
+        {
+            sounds[i] = try _LoadWav($"sound/{_FileName((SoundEffect)i)}.wav");
+        }
+
+        var player = SoundPlayer
+        {
+            _sounds = sounds,
+            _voices = new _Voice[MaxVoices],
+            _queue = new _QueuedSound[MaxQueuedSounds],
+            _time = 0
+        };
+
+        var opened = AudioOutput.Open(SoundSampleRate, 1, 100);
+
+        if (opened is AudioOutput output)
+        {
+            player._output = output;
+            player._open = true;
+        }
+        else if (opened is error e)
+        {
+            Console.WriteErrorLine("no sound: " + e.Message);
+        }
+
+        return player;
+    }
+
+    static string _FileName(SoundEffect effect)
+    {
+        return effect switch
+        {
+            SoundEffect.Break => "break",
+            SoundEffect.CactusShoot => "cactus_shoot",
+            SoundEffect.Checkpoint => "checkpoint",
+            SoundEffect.Hit => "hit",
+            SoundEffect.Huh => "huh",
+            SoundEffect.Jump => "jump",
+            SoundEffect.Swoosh => "swoosh",
+            SoundEffect.Hurt => "hurt",
+            SoundEffect.Fanfare => "fanfare",
+            SoundEffect.GameOver => "gameover",
+            _ => "powerup"
+        };
+    }
+
+    static Error<int16[]> _LoadWav(string path)
+    {
+        var bytes = try File.ReadAllBytes(path);
+
+        if (bytes.Length < 12 || !_IsTag(bytes, 0, "RIFF") || !_IsTag(bytes, 8, "WAVE"))
+            return error($"{path}: not a WAV file");
+
+        bool formatOk = false;
+        int position = 12;
+
+        // a WAV file is a list of chunks: "fmt " describes the samples, "data" holds them
+        while (position + 8 <= bytes.Length)
+        {
+            int size = _Read32(bytes, position + 4);
+            int body = position + 8;
+
+            if (_IsTag(bytes, position, "fmt "))
+            {
+                int format = _Read16(bytes, body);
+                int channels = _Read16(bytes, body + 2);
+                int rate = _Read32(bytes, body + 4);
+                int bits = _Read16(bytes, body + 14);
+
+                if (format != 1 || channels != 1 || rate != SoundSampleRate || bits != 16)
+                    return error($"{path}: needs 16-bit mono PCM at {SoundSampleRate} Hz");
+
+                formatOk = true;
+            }
+            else if (_IsTag(bytes, position, "data"))
+            {
+                if (!formatOk)
+                    return error($"{path}: sound data before the format");
+
+                int count = Math.Min(size, bytes.Length - body) / 2;
+                var samples = new int16[count];
+
+                for (int i = 0; i < count; i += 1)
+                {
+                    int low = bytes[body + i * 2];
+                    int high = bytes[body + i * 2 + 1];
+                    samples[i] = (int16)(low | (high << 8));
+                }
+
+                return samples;
+            }
+
+            position = body + size + (size & 1); // chunks are padded to an even size
+        }
+
+        return error($"{path}: no sound data");
+    }
+
+    static bool _IsTag(ReadOnlySlice<uint8> bytes, int position, StringSlice tag)
+    {
+        for (int i = 0; i < 4; i += 1)
+        {
+            if (bytes[position + i] != (uint8)tag[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    static int _Read16(ReadOnlySlice<uint8> bytes, int position)
+    {
+        return (int)bytes[position] | ((int)bytes[position + 1] << 8);
+    }
+
+    static int _Read32(ReadOnlySlice<uint8> bytes, int position)
+    {
+        return (int)bytes[position] | ((int)bytes[position + 1] << 8) | ((int)bytes[position + 2] << 16) |
+            ((int)bytes[position + 3] << 24);
+    }
+
+    void Play(SoundEffect effect)
+    {
+        // a free voice, or else the first one is cut off
+        int slot = 0;
+
+        for (int i = 0; i < _voices.Length; i += 1)
+        {
+            if (!_voices[i].Active)
+            {
+                slot = i;
+                break;
+            }
+        }
+
+        _voices[slot] = _Voice { Sound = (int)effect, Position = 0, Active = true };
+    }
+
+    void PlayAfter(SoundEffect effect, double seconds)
+    {
+        for (int i = 0; i < _queue.Length; i += 1)
+        {
+            if (!_queue[i].Waiting)
+            {
+                _queue[i] = _QueuedSound { Effect = effect, StartTime = _time + seconds, Waiting = true };
+                return;
+            }
+        }
+    }
+
+    void Stop(SoundEffect effect)
+    {
+        for (int i = 0; i < _voices.Length; i += 1)
+        {
+            if (_voices[i].Sound == (int)effect)
+                _voices[i].Active = false;
+        }
+
+        for (int i = 0; i < _queue.Length; i += 1)
+        {
+            if (_queue[i].Effect == effect)
+                _queue[i].Waiting = false;
+        }
+    }
+
+    void Update(double seconds)
+    {
+        _time += seconds;
+
+        for (int i = 0; i < _queue.Length; i += 1)
+        {
+            if (_queue[i].Waiting && _time >= _queue[i].StartTime)
+            {
+                _queue[i].Waiting = false;
+                Play(_queue[i].Effect);
+            }
+        }
+
+        if (!_open)
+            return;
+
+        int count = _output.Writable();
+
+        if (count <= 0)
+            return;
+
+        var mix = new int[count];
+
+        for (int v = 0; v < _voices.Length; v += 1)
+        {
+            if (!_voices[v].Active)
+                continue;
+
+            var samples = _sounds[_voices[v].Sound];
+            int position = _voices[v].Position;
+            int frames = Math.Min(count, samples.Length - position);
+
+            for (int i = 0; i < frames; i += 1)
+            {
+                mix[i] += samples[position + i];
+            }
+
+            _voices[v].Position = position + frames;
+
+            if (_voices[v].Position >= samples.Length)
+                _voices[v].Active = false;
+        }
+
+        var output = new int16[count];
+
+        for (int i = 0; i < count; i += 1)
+        {
+            output[i] = (int16)Math.Clamp(mix[i], -32768, 32767);
+        }
+
+        _output.Write(output);
+    }
+
+    void Close()
+    {
+        if (_open)
+            _output.Close();
+
+        _open = false;
+    }
+}

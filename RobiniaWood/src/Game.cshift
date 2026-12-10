@@ -2,6 +2,9 @@ using System;
 using System.Drawing;
 using System.Graphics;
 using System.Image;
+using System.IO;
+
+const string HighscoreFile = "highscore.txt";
 
 struct Game
 {
@@ -14,6 +17,11 @@ struct Game
     Sky _sky;
     int _mapScroll;
     bool _jumpKeyDown;
+    bool _inMenu;
+    int _runScore; // points of the levels completed in the current run
+    int _lastRunScore;
+    bool _lastRunGameOver; // the last run ended with 0 hit points
+    int _highscore; // best run total, kept in HighscoreFile
 
     static Error<Game> Create()
     {
@@ -22,6 +30,7 @@ struct Game
         try Bird.Init("gfx/objects/bird.png");
         try Cactus.Init("gfx/objects/cactus.png");
         try CactusNeedle.Init("gfx/objects/cactus_needle.png");
+        try Heart.Init("gfx/objects/heart.png");
 
         return new
         {
@@ -31,41 +40,142 @@ struct Game
             _time = Time.Create(7, 0), // start at 7:00
             _sky = Sky {},
             _mapScroll = 0,
-            _jumpKeyDown = false
+            _jumpKeyDown = false,
+            _inMenu = true,
+            _runScore = 0,
+            _lastRunScore = 0,
+            _lastRunGameOver = false,
+            _highscore = _LoadHighscore()
         };
+    }
+
+    static int _LoadHighscore()
+    {
+        if (File.ReadAllText(HighscoreFile) is string text && string.ParseInt(text.Trim()) is int value)
+            return value;
+
+        return 0;
+    }
+
+    void _SaveHighscore()
+    {
+        if (File.WriteAllText(HighscoreFile, $"{_highscore}") is error err)
+            Console.WriteLine("Error saving the highscore: " + err.Message);
+    }
+
+    bool IsInMenu()
+    {
+        return _inMenu;
+    }
+
+    Error<void> StartRun()
+    {
+        _runScore = 0;
+        _mapScroll = 0;
+        try SetLevel(1);
+        _inMenu = false;
+    }
+
+    void ReturnToMenu()
+    {
+        Sounds.Stop(SoundEffect.Fanfare);
+        _lastRunScore = _runScore;
+        _lastRunGameOver = false;
+
+        if (_runScore > _highscore)
+        {
+            _highscore = _runScore;
+            _SaveHighscore();
+        }
+
+        _inMenu = true;
     }
 
     Error<void> SetLevel(int level)
     {
+        Sounds.Stop(SoundEffect.Fanfare); // of the level before
         _levelNumber = level;
         _level = try Level.FromFiles($"data/level{level}.png", $"data/level{level}.txt", _tileset);
 
         var playerSpawnPosition = _level.GetPlayerSpawnPosition();
         playerSpawnPosition.Y += 16;
 
-        _player.SetSpawnPosition(playerSpawnPosition);
-        _player.SetPosition(playerSpawnPosition);
+        _player.ResetForLevel(playerSpawnPosition);
     }
 
     Error<void> NextLevel()
     {
-        try SetLevel(_levelNumber + 1);
+        _runScore += _player.GetLevelScore();
+
+        int nextLevel = _levelNumber + 1;
+
+        if (!File.Exists($"data/level{nextLevel}.png"))
+        {
+            // that was the last level
+            ReturnToMenu();
+            return;
+        }
+
+        try SetLevel(nextLevel);
+    }
+
+    void _RenderMenu(ref Canvas canvas)
+    {
+        _sky.Render(ref canvas, _time);
+
+        _DrawCentered(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
+
+        var font = Font.Tiny5x7();
+        _DrawCentered(ref canvas, font, 110, $"Highscore: {_highscore}", Color.Yellow());
+
+        if (_lastRunGameOver)
+            _DrawCentered(ref canvas, font, 124, $"Game over! Points: {_lastRunScore}", Color.Red());
+        else if (_lastRunScore > 0)
+            _DrawCentered(ref canvas, font, 124, $"Last run: {_lastRunScore}", Color.White());
+
+        _DrawCentered(ref canvas, font, 180, "<Press Enter or click to start>", Color.White());
+        _DrawCentered(ref canvas, font, 194, "<Esc to quit>", Color.White());
+    }
+
+    static void _DrawCentered(ref Canvas canvas, Font font, int y, StringSlice text, Color color)
+    {
+        int x = (canvas.Target.Width - font.Measure(text)) / 2;
+
+        canvas.Text(font, x + 1, y + 1, text, Color.Black()); // shadow
+        canvas.Text(font, x, y, text, color);
     }
 
     void Render(ref Canvas canvas)
     {
+        if (_inMenu)
+        {
+            _RenderMenu(ref canvas);
+            return;
+        }
+
         _sky.Render(ref canvas, _time);
         _level.Render(ref canvas, ref _tileset, _mapScroll);
         _player.Render(ref canvas, _mapScroll);
         _ui.Render(ref canvas, _player);
 
         var font = Font.Tiny5x7();
-        canvas.Text(font, 8, 8, _time.GetTimeString(), Color.White());
+        canvas.Text(font, 8, 8, _player.GetLevelTimeString(), Color.White());
     }
 
     void Update(const ref Input input, double seconds)
     {
         _time.Update(seconds);
+
+        if (_inMenu)
+        {
+            if (input.JustPressed(Key.Enter) || input.MousePressed)
+            {
+                if (StartRun() is error err)
+                    Console.WriteLine("Error starting the game: " + err.Message);
+            }
+
+            return;
+        }
 
         if (input.IsDown(Key.Space) || input.IsDown(Key.W) || input.IsDown(Key.Up))
         {
@@ -88,7 +198,16 @@ struct Game
         }
 
         _player.Update(_level, _tileset, seconds, input.Keys.Count() > 0 || input.MouseDown || input.RightDown, ref this);
-        _level.Update(seconds, _tileset, _player, _mapScroll);
+        _level.Update(seconds, _tileset, ref _player, _mapScroll);
+
+        if (_player.GetHitPoints() == 0)
+        {
+            // the points of the completed levels still count for the highscore
+            ReturnToMenu();
+            _lastRunGameOver = true;
+            Sounds.Play(SoundEffect.GameOver);
+            return;
+        }
 
         var playerX = _player.GetPosition().X;
         var maxMapScroll = Math.Max(0, (_level.GetWidth() - 20) * 16);

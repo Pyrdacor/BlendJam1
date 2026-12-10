@@ -15,6 +15,7 @@ struct Cactus : IMapObject
     const double ShootFrame1Time = 1.0;
     const double ShootFrame2Time = 1.0;
     const double ShootFrame3Time = 0.2;
+    const int HearingDistance = 11; // in tiles
 
     int _frame;
     Point _spawnPosition;
@@ -38,7 +39,7 @@ struct Cactus : IMapObject
         };
     }
 
-    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
     {
         // seconds is the time since the last frame
         _time += seconds;
@@ -63,6 +64,10 @@ struct Cactus : IMapObject
                 var topNeedle = CactusNeedle.Spawn(x + ImageWidth / 2, y + ImageHeight - Height + 4, Direction.Up);
                 level.AddMapObjects([leftNeedle, rightNeedle, topNeedle]);
                 _shot = true;
+
+                // only cacti on the screen (20 tiles wide, the player near its middle) are heard
+                if (Math.Abs(player.GetPosition().X - x) <= HearingDistance * 16)
+                    Sounds.Play(SoundEffect.CactusShoot);
             }
         }
         else

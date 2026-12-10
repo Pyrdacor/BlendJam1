@@ -88,7 +88,7 @@ struct Caterpillar : IMapObject
         return Point { X = cellX * 16 + 8 + _DX(floor) * 8, Y = cellY * 16 + 8 + _DY(floor) * 8 };
     }
 
-    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
     {
         // walked out of the level in any direction -> vanish
         if (_cellX < 0 || _cellX >= level.GetWidth() || _cellY < 0 || _cellY >= level.GetHeight())
@@ -163,7 +163,7 @@ struct Caterpillar : IMapObject
         if (x < 0 || x >= level.GetWidth() || y < 0 || y >= level.GetHeight())
             return false;
 
-        return level.GetTile(x, y, tileset) is TileInfo tile;
+        return level.GetTile(x, y, tileset) is TileInfo tile && tile.GetType() != TileType.Checkpoint;
     }
 
     void _PickMove(const ref Level level, const ref Tileset tileset)

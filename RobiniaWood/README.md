@@ -26,3 +26,5 @@ The project template was generated with `cshiftc new game2d`. It creates the fil
 I extended the project based on that.
 
 No AI was used for anything. Graphics were created by hand in Paint.net, code was written by hand in VSCode.
+
+Sounds are from pixabay.com.

@@ -39,7 +39,7 @@ struct Bird : IMapObject
         };
     }
 
-    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
     {
         // seconds is the time since the last frame
         _time += seconds;
@@ -59,9 +59,7 @@ struct Bird : IMapObject
 
     bool CollidesWithPlayer(const ref Player player)
     {
-        var hitbox = Rect { X = _x, Y = _GetY(), Width = Width, Height = Height };
-
-        return hitbox.Intersects(player.GetHitbox());
+        return false; // birds are only decoration and never hurt
     }
 
     void Render(ref Canvas canvas, int mapScroll)

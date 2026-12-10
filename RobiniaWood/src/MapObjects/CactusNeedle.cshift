@@ -34,7 +34,7 @@ struct CactusNeedle : IMapObject
         };
     }
 
-    bool Update(double seconds, ref Level level, const ref Tileset tileset, const ref Player player)
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
     {
         if (_flyDistance >= MaxFlyDistance)
         {

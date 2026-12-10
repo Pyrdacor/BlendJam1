@@ -1,0 +1,66 @@
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+Image HeartImage;
+
+struct Heart : IMapObject
+{
+    const int Width = 9;
+    const int Height = 6;
+    const int FrameCount = 4;
+    const double FPS = 6;
+    const int HitPointsPerHeart = 2;
+
+    Point _position; // top left in level pixels
+    double _time; // total seconds since spawn
+    int _frame;
+
+    static Error<void> Init(string filename)
+    {
+        HeartImage = try Image.Load(filename);
+    }
+
+    /// x and y in tiles; the heart sits in the middle of the tile
+    static Heart Spawn(int x, int y)
+    {
+        return new
+        {
+            _position = Point { X = x * 16 + (16 - Width) / 2, Y = y * 16 + (16 - Height) / 2 },
+            _time = 0.0,
+            _frame = 0
+        };
+    }
+
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
+    {
+        // seconds is the time since the last frame
+        _time += seconds;
+        _frame = (int)Math.Floor(_time * FPS) % FrameCount;
+
+        if (_GetHitbox().Intersects(player.GetHitbox()))
+        {
+            // collected
+            player.Heal(HitPointsPerHeart);
+            Sounds.Play(SoundEffect.PowerUp);
+            return false;
+        }
+
+        return true;
+    }
+
+    Rect _GetHitbox()
+    {
+        return Rect { X = _position.X, Y = _position.Y, Width = Width, Height = Height };
+    }
+
+    bool CollidesWithPlayer(const ref Player player)
+    {
+        return false; // a heart never hurts
+    }
+
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        canvas.DrawImage(HeartImage, Rect { X = _frame * Width, Y = 0, Width = Width, Height = Height }, _position.X - mapScroll, _position.Y);
+    }
+}
