@@ -28,3 +28,5 @@ I extended the project based on that.
 No AI was used for anything. Graphics were created by hand in Paint.net, code was written by hand in VSCode.
 
 Sounds are from pixabay.com.
+
+Maps were created in Paint.net (layout) + Notepad (map objects).
