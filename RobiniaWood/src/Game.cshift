@@ -15,7 +15,7 @@ const ReadOnlySlice<string> IntroTexts =
     "For ages, the plant people lived\nin peace and harmony.",
     "But lately, strange grayish cubes\nhave appeared all over the land.",
     "The wisest plant sages believe\nthat these 'things' are terribly thirsty\nand drink up all the water.",
-    "Now many poor plants are dying of thirst,\nas they can no longer afford any water.",
+    "Now many poor plants are dying of thirst,\nas they can no longer find any water.",
     "Unable to bear the suffering\nof her fellow plant citizens,\nRobinia Wood, a brave plant warrior,\nsets out on a mission:",
     "Steal the water from those 'things'\nand give it to the poor plants!"
 ];
@@ -172,8 +172,8 @@ struct Game
 
         if (_waitingForStart)
         {
-            _DrawCentered(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
-            _DrawCentered(ref canvas, Font.Tiny5x7(), 120, "<Click or press a key to start>", Color.White());
+            DrawCenteredText(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
+            DrawCenteredText(ref canvas, Font.Tiny5x7(), 120, "<Click or press a key to start>", Color.White());
             return;
         }
 
@@ -287,19 +287,19 @@ struct Game
         _sky.Render(ref canvas, _time, (int)_menuScroll);
         _background.Render(ref canvas, _time, (int)_menuScroll);
 
-        _DrawCentered(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
+        DrawCenteredText(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
 
         var font = Font.Tiny5x7();
-        _DrawCentered(ref canvas, font, 110, $"Highscore: {_highscore}", Color.Yellow());
+        DrawCenteredText(ref canvas, font, 110, $"Highscore: {_highscore}", Color.Yellow());
 
         if (_lastRunGameOver)
-            _DrawCentered(ref canvas, font, 124, $"Game over! Points: {_lastRunScore}", Color.Red());
+            DrawCenteredText(ref canvas, font, 124, $"Game over! Points: {_lastRunScore}", Color.Red());
         else if (_lastRunScore > 0)
-            _DrawCentered(ref canvas, font, 124, $"Last run: {_lastRunScore}", Color.White());
+            DrawCenteredText(ref canvas, font, 124, $"Last run: {_lastRunScore}", Color.White());
 
-        _DrawCentered(ref canvas, font, 180, "<Press Enter, Space or click to start>", Color.White());
-        _DrawCentered(ref canvas, font, 194, "<Esc to quit>", Color.White());
-        _DrawCentered(ref canvas, font, 244, $"v{_GetVersion()}", Color.LightGray());
+        DrawCenteredText(ref canvas, font, 180, "<Press Enter, Space or click to start>", Color.White());
+        DrawCenteredText(ref canvas, font, 194, "<Esc to quit>", Color.White());
+        DrawCenteredText(ref canvas, font, 244, $"v{_GetVersion()}", Color.LightGray());
     }
 
     static StringSlice _GetVersion()
@@ -313,14 +313,6 @@ struct Game
         }
 
         return "1.0.0";
-    }
-
-    static void _DrawCentered(ref Canvas canvas, Font font, int y, StringSlice text, Color color)
-    {
-        int x = (canvas.Target.Width - font.Measure(text)) / 2;
-
-        canvas.Text(font, x + 1, y + 1, text, Color.Black()); // shadow
-        canvas.Text(font, x, y, text, color);
     }
 
     void Render(ref Canvas canvas)

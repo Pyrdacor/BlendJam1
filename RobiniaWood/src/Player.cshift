@@ -66,6 +66,7 @@ struct Player
     int _doorTileX;
     int _doorTileY;
     Optional<Text> _completeText;
+    bool _showResult;
     int _exitDirection;
     double _exitStartTime;
     double _levelTime; // seconds on the level, stops when the heist begins
@@ -130,7 +131,7 @@ struct Player
                 _exitDirection = _position.X + 8 < level.GetWidth() * 8 ? -1 : 1;
                 _exitStartTime = _time + ExitDelay;
                 Sounds.Play(SoundEffect.Fanfare);
-                SetCompleteText($"Congratulations!\n\nYou stole water from the evil data center\nfor the poor plants who can't afford any.\n\nYou are a true hero!\n\nTime: {GetLevelTimeString()}   Score: {GetLevelScore()}\n\n<Click or key to continue>", true);
+                _showResult = true;
                 _NextHeistStep(0, _HeistStep.Complete);
                 break;
             default:
@@ -155,6 +156,25 @@ struct Player
     {
         if (_completeText is ref Text text)
             text.Render(ref canvas);
+
+        if (_showResult)
+            _RenderResult(ref canvas);
+    }
+
+    void _RenderResult(ref Canvas canvas)
+    {
+        canvas.FillRect(Rect { X = 0, Y = 8, Width = 320, Height = 114 }, Color.Black().WithAlpha(150));
+
+        var titleColor = (int)(_time * 3) % 2 == 0 ? Color.Cyan() : Color.Green();
+        DrawCenteredText(ref canvas, Font.Fixed10x20(), 16, "Heist complete!", titleColor);
+
+        var font = Font.Fixed7x13();
+        DrawCenteredText(ref canvas, font, 44, "You stole water from the evil data center", Color.White());
+        DrawCenteredText(ref canvas, font, 57, "and brought it to the thirsty plants.", Color.White());
+        DrawCenteredText(ref canvas, font, 70, "You are a true hero!", Color.White());
+        DrawCenteredText(ref canvas, font, 90, $"Time {GetLevelTimeString()}     Score {GetLevelScore()}", Color.Yellow());
+
+        DrawCenteredText(ref canvas, Font.Tiny5x7(), 110, "<Click or press a key to continue>", Color.LightGray());
     }
 
     /// Map scroll is in full tiles
@@ -497,6 +517,7 @@ struct Player
         _doorTileX = 0;
         _doorTileY = 0;
         _completeText = null;
+        _showResult = false;
         _exitDirection = 0;
         _levelTime = 0;
     }

@@ -1,5 +1,14 @@
 using System;
 using System.Drawing;
+using System.Graphics;
+
+void DrawCenteredText(ref Canvas canvas, Font font, int y, StringSlice text, Color color)
+{
+    int x = (canvas.Target.Width - font.Measure(text)) / 2;
+
+    canvas.Text(font, x + 1, y + 1, text, Color.Black()); // shadow
+    canvas.Text(font, x, y, text, color);
+}
 
 uint32 ParseHexColor(StringSlice str)
 {
