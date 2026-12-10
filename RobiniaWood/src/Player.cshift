@@ -320,6 +320,7 @@ struct Player
         _CheckMapObjectCollisions(level);
 
         int playerTileX = (_position.X + 8) / 16;
+        int playerTileY = (_position.Y + 8) / 16;
 
         for (int y = 0; y < level.GetHeight(); y += 1)
         {
@@ -339,7 +340,7 @@ struct Player
                 }
                 break;
             }
-            else if (_heistStep == _HeistStep.None && IsTileADatacenterEntrance(playerTileX, y, level, tileset))
+            else if (_heistStep == _HeistStep.None && playerTileY <= y && y - playerTileY < 4 && IsTileADatacenterEntrance(playerTileX, y, level, tileset))
             {
                 _controllable = false;
                 _position.X = playerTileX * 16 + 8;
