@@ -187,6 +187,8 @@ struct Game
 
         var font = Font.Tiny5x7();
         canvas.Text(font, 8, 8, _player.GetLevelTimeString(), Color.White());
+
+        _player.RenderText(ref canvas);
     }
 
     void Update(const ref Input input, double seconds)
