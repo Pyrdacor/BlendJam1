@@ -13,9 +13,10 @@ defaults:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             asset: cshift-*-linux-x64-standalone
             compiler: ./cshiftc
             artifact: RobiniaWood-linux-x64
@@ -28,6 +29,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Install the libraries of clang
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential libffi8 libedit2 libz3-4 zlib1g libzstd1 libxml2 libx11-dev
 
       # the compiler of the latest release: one file with clang and the C library (Windows) inside
       - name: Download CShift
