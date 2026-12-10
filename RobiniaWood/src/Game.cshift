@@ -34,6 +34,7 @@ struct Game
     int _mapScroll;
     bool _jumpKeyDown;
     bool _jumpLocked;
+    bool _waitingForStart; // in the browser: sound starts only with a click or key, so the intro waits for one
     bool _inIntro;
     int _introBlock;
     double _introBlockTime;
@@ -66,6 +67,7 @@ struct Game
             _menuScroll = 0,
             _mapScroll = 0,
             _jumpKeyDown = false,
+            _waitingForStart = sizeof(nint) == 4, // only the browser version is 32-bit (WebAssembly)
             _inMenu = true,
             _runScore = 0,
             _lastRunScore = 0,
@@ -120,7 +122,21 @@ struct Game
 
     void _UpdateIntro(const ref Input input, double seconds)
     {
-        if (input.Keys.Count() > 0 || input.MousePressed)
+        if (_waitingForStart)
+        {
+            if (input.Keys.Count() > 0 || input.MousePressed)
+            {
+                _waitingForStart = false;
+                Sounds.PlayMusic(MusicTrack.Menu); // from the beginning, now that it can be heard
+            }
+
+            return;
+        }
+
+        // not at once: the key that started it may still be held (and repeat)
+        bool canSkip = _introBlock > 0 || _introBlockTime > 0.5;
+
+        if (canSkip && (input.Keys.Count() > 0 || input.MousePressed))
         {
             _EndIntro();
             return;
@@ -153,6 +169,13 @@ struct Game
         _background.Render(ref canvas, _time, 0);
         _level.Render(ref canvas, ref _tileset, 0);
         _player.Render(ref canvas, 0);
+
+        if (_waitingForStart)
+        {
+            _DrawCentered(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
+            _DrawCentered(ref canvas, Font.Tiny5x7(), 120, "<Click or press a key to start>", Color.White());
+            return;
+        }
 
         double opacity = Math.Min(1.0, Math.Min(_introBlockTime, _IntroBlockDuration(_introBlock) - _introBlockTime) / IntroFadeTime);
 

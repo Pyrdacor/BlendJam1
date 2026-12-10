@@ -6,7 +6,7 @@ in a week from scratch without AI.
 Blend Jam 1 has the theme "Botany x Heist".
 
 *The plant people have no water anymore as strange thirsty 'things' appear everywhere.
-Robinia Wood, a plant warrior is on a mission to steal water from those 'things' to give it to the poor plants.*
+Robinia Wood, a plant warrior, is on a mission to steal water from those 'things' to give it to the poor plants.*
 
 **[Play it in the browser](https://pyrdacor.github.io/BlendJam1/)**
 
