@@ -59,8 +59,8 @@ struct Cactus : IMapObject
             {
                 int x = _spawnPosition.X;
                 int y = _spawnPosition.Y;
-                var leftNeedle = CactusNeedle.Spawn(x - 8 + 4, y + ImageHeight / 2 - 2, Direction.Left);
-                var rightNeedle = CactusNeedle.Spawn(x + ImageWidth - 4, y + ImageHeight / 2 - 2, Direction.Right);
+                var leftNeedle = CactusNeedle.Spawn(x - 8 + 4, y + ImageHeight / 2 + 2, Direction.Left);
+                var rightNeedle = CactusNeedle.Spawn(x + ImageWidth - 4, y + ImageHeight / 2 + 2, Direction.Right);
                 var topNeedle = CactusNeedle.Spawn(x + ImageWidth / 2, y + ImageHeight - Height + 4, Direction.Up);
                 level.AddMapObjects([leftNeedle, rightNeedle, topNeedle]);
                 _shot = true;
