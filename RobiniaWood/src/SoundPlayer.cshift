@@ -13,13 +13,23 @@ enum SoundEffect : uint8
     Hurt,
     Fanfare,
     GameOver,
-    PowerUp
+    PowerUp,
+    HeistStart
 }
 
-const int SoundEffectCount = 11;
+enum MusicTrack : uint8
+{
+    Menu,
+    Level
+}
+
+const int SoundEffectCount = 12;
+const int MusicTrackCount = 2;
 const int SoundSampleRate = 44100;
+const int MusicSampleRate = 22050; // half the rate of the output: each music sample covers two output frames
 const int MaxVoices = 8; // sounds that play at the same time
 const int MaxQueuedSounds = 8;
+const int MusicVolumePercent = 80; // the music stays a bit below the sound effects
 
 SoundPlayer Sounds;
 
@@ -45,6 +55,10 @@ struct SoundPlayer
     _Voice[] _voices;
     _QueuedSound[] _queue;
     double _time;
+    int16[][] _musics; // one pass of each song, it loops without a gap
+    int16[] _music; // the one that plays
+    int _musicPosition; // in output frames: two per music sample
+    bool _musicPlaying;
 
     /// Loads the sounds from `sound/*.wav` (16-bit mono PCM at 44100 Hz) and opens the output.
     static Error<SoundPlayer> Open()
@@ -53,7 +67,7 @@ struct SoundPlayer
 
         for (int i = 0; i < SoundEffectCount; i += 1)
         {
-            sounds[i] = try _LoadWav($"sound/{_FileName((SoundEffect)i)}.wav");
+            sounds[i] = try _LoadWav($"sound/{_FileName((SoundEffect)i)}.wav", SoundSampleRate);
         }
 
         var player = SoundPlayer
@@ -61,7 +75,11 @@ struct SoundPlayer
             _sounds = sounds,
             _voices = new _Voice[MaxVoices],
             _queue = new _QueuedSound[MaxQueuedSounds],
-            _time = 0
+            _time = 0,
+            _musics = try _LoadMusics(),
+            _music = new int16[0],
+            _musicPosition = 0,
+            _musicPlaying = false
         };
 
         var opened = AudioOutput.Open(SoundSampleRate, 1, 100);
@@ -79,6 +97,19 @@ struct SoundPlayer
         return player;
     }
 
+    static Error<int16[][]> _LoadMusics()
+    {
+        var musics = new int16[MusicTrackCount][];
+
+        for (int i = 0; i < MusicTrackCount; i += 1)
+        {
+            string name = (MusicTrack)i == MusicTrack.Menu ? "music_menu" : "music_level";
+            musics[i] = try _LoadWav($"sound/{name}.wav", MusicSampleRate);
+        }
+
+        return musics;
+    }
+
     static string _FileName(SoundEffect effect)
     {
         return effect switch
@@ -93,11 +124,12 @@ struct SoundPlayer
             SoundEffect.Hurt => "hurt",
             SoundEffect.Fanfare => "fanfare",
             SoundEffect.GameOver => "gameover",
-            _ => "powerup"
+            SoundEffect.PowerUp => "powerup",
+            _ => "heist_start"
         };
     }
 
-    static Error<int16[]> _LoadWav(string path)
+    static Error<int16[]> _LoadWav(string path, int sampleRate)
     {
         var bytes = try File.ReadAllBytes(path);
 
@@ -120,8 +152,8 @@ struct SoundPlayer
                 int rate = _Read32(bytes, body + 4);
                 int bits = _Read16(bytes, body + 14);
 
-                if (format != 1 || channels != 1 || rate != SoundSampleRate || bits != 16)
-                    return error($"{path}: needs 16-bit mono PCM at {SoundSampleRate} Hz");
+                if (format != 1 || channels != 1 || rate != sampleRate || bits != 16)
+                    return error($"{path}: needs 16-bit mono PCM at {sampleRate} Hz");
 
                 formatOk = true;
             }
@@ -200,6 +232,18 @@ struct SoundPlayer
         }
     }
 
+    void PlayMusic(MusicTrack track)
+    {
+        _music = _musics[(int)track];
+        _musicPosition = 0;
+        _musicPlaying = _music.Length > 1;
+    }
+
+    void StopMusic()
+    {
+        _musicPlaying = false;
+    }
+
     void Stop(SoundEffect effect)
     {
         for (int i = 0; i < _voices.Length; i += 1)
@@ -256,6 +300,26 @@ struct SoundPlayer
 
             if (_voices[v].Position >= samples.Length)
                 _voices[v].Active = false;
+        }
+
+        if (_musicPlaying)
+        {
+            int length = _music.Length;
+
+            for (int i = 0; i < count; i += 1)
+            {
+                int index = _musicPosition / 2;
+                int sample = _music[index];
+
+                if ((_musicPosition & 1) != 0)
+                    sample = (sample + _music[(index + 1) % length]) / 2;
+
+                mix[i] += sample * MusicVolumePercent / 100;
+                _musicPosition += 1;
+
+                if (_musicPosition >= length * 2)
+                    _musicPosition = 0;
+            }
         }
 
         var output = new int16[count];

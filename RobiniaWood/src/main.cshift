@@ -44,6 +44,7 @@ int Main()
     var screen = Image.Create(Width, Height);
     var canvas = Canvas.Create(screen);
     var game = try Game.Create();
+    Sounds.PlayMusic(MusicTrack.Menu); // the game starts in the menu
 
     while (window.Update())
     {

@@ -112,6 +112,7 @@ struct TileAnimation
 /*
     White pixel: Player spawn position
     Black pixel: Map object / enemy (left to right, top to bottom indexed)
+    Red pixel: Heart
     Transparent pixel: Nothing
     Colored pixel: Matches a tile based on palette.txt
  */
@@ -133,6 +134,7 @@ struct Level
         var tileIndices = new uint32[image.Width * image.Height];
         var playerSpawnPosition = Point { X = 0, Y = 0 };
         var mapObjectPositions = List<Point>.Create();
+        var heartPositions = List<Point>.Create();
 
         for (int y = 0; y < image.Height; y += 1)
         {
@@ -149,6 +151,11 @@ struct Level
                 else if (pixelColor == 0xff000000) // black
                 {
                     mapObjectPositions.Add(Point { X = x, Y = y });
+                    tileIndices[index] = 0;
+                }
+                else if (pixelColor == 0xffff0000) // red
+                {
+                    heartPositions.Add(Point { X = x, Y = y });
                     tileIndices[index] = 0;
                 }
                 else
@@ -179,6 +186,11 @@ struct Level
 
             mapObjects.Add(try _SpawnMapObject(type, mapObjectPositions[index]));
             index += 1;
+        }
+
+        foreach (var heartPosition in heartPositions)
+        {
+            mapObjects.Add(try _SpawnMapObject(MapObjectType.Heart, heartPosition));
         }
 
         var tiles = new Optional<TileAnimation>[tileIndices.Length];

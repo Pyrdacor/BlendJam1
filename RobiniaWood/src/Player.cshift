@@ -275,7 +275,7 @@ struct Player
                     _state = PlayerState.Jump;
                 break;
             case PlayerState.Jump:
-                if (_currentJumpHeight < _jumpHeight && _position.Y >= 32 + JumpSpeed)
+                if (_currentJumpHeight < _jumpHeight && _position.Y >= JumpSpeed)
                 {
                     _currentJumpHeight += 1;
                     _position.Y -= JumpSpeed;
@@ -348,6 +348,9 @@ struct Player
                 _doorTileX = playerTileX;
                 _doorTileY = y;
                 SetCompleteText("Time for some action!", false);
+                // the heist has its own music and sounds
+                Sounds.StopMusic();
+                Sounds.Play(SoundEffect.HeistStart);
                 _NextHeistStep(2.5, _HeistStep.Hide);
                 break;
             }

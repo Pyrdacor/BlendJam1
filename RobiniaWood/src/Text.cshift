@@ -74,7 +74,12 @@ struct Text
 
     void Render(ref Canvas canvas)
     {
-        if (_colors.Length == 0)
+        Render(ref canvas, 1.0);
+    }
+
+    void Render(ref Canvas canvas, double opacity)
+    {
+        if (_colors.Length == 0 || opacity <= 0)
             return;
 
         Color color;
@@ -91,10 +96,14 @@ struct Text
             color = _colors[colorIndex];
         }
 
+        int alpha = (int)Math.Round(Math.Min(opacity, 1.0) * 255);
+        color = color.WithAlpha(color.A * alpha / 255);
+        var shadowColor = Color.Black().WithAlpha(alpha);
+
         foreach (const ref var line in _textLines)
         {
             if (_shadow)
-                canvas.Text(_font, line.Position.X + 1, line.Position.Y + 1, line.Text, Color.Black());
+                canvas.Text(_font, line.Position.X + 1, line.Position.Y + 1, line.Text, shadowColor);
 
             canvas.Text(_font, line.Position.X, line.Position.Y, line.Text, color);
         }        

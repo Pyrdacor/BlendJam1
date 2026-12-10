@@ -5,6 +5,8 @@ using System.Image;
 using System.IO;
 
 const string HighscoreFile = "highscore.txt";
+const double LevelTextTime = 2.0; // seconds "Level N" is shown at the start of a level
+const double LevelTextFadeTime = 0.5; // the last part of LevelTextTime, in which the text fades out
 
 struct Game
 {
@@ -21,6 +23,8 @@ struct Game
     int _runScore; // points of the levels completed in the current run
     int _lastRunScore;
     bool _lastRunGameOver; // the last run ended with 0 hit points
+    Optional<Text> _levelText;
+    double _levelTextTimeLeft;
     int _highscore; // best run total, kept in HighscoreFile
 
     static Error<Game> Create()
@@ -45,6 +49,8 @@ struct Game
             _runScore = 0,
             _lastRunScore = 0,
             _lastRunGameOver = false,
+            _levelText = null,
+            _levelTextTimeLeft = 0,
             _highscore = _LoadHighscore()
         };
     }
@@ -79,6 +85,7 @@ struct Game
     void ReturnToMenu()
     {
         Sounds.Stop(SoundEffect.Fanfare);
+        Sounds.PlayMusic(MusicTrack.Menu);
         _lastRunScore = _runScore;
         _lastRunGameOver = false;
 
@@ -101,6 +108,17 @@ struct Game
         playerSpawnPosition.Y += 16;
 
         _player.ResetForLevel(playerSpawnPosition);
+        Sounds.PlayMusic(MusicTrack.Level);
+
+        _levelText = Text.CreateCentered
+        (
+            $"Level {level}",
+            Font.Fixed10x20(),
+            Rect { X = 0, Y = 40, Width = 320, Height = 40 },
+            [Color.White()],
+            true
+        );
+        _levelTextTimeLeft = LevelTextTime;
     }
 
     Error<void> NextLevel()
@@ -158,6 +176,9 @@ struct Game
         _player.Render(ref canvas, _mapScroll);
         _ui.Render(ref canvas, _player);
 
+        if (_levelText is ref Text levelText)
+            levelText.Render(ref canvas, _levelTextTimeLeft / LevelTextFadeTime);
+
         var font = Font.Tiny5x7();
         canvas.Text(font, 8, 8, _player.GetLevelTimeString(), Color.White());
     }
@@ -176,6 +197,15 @@ struct Game
 
             return;
         }
+
+        if (_levelText is ref Text levelText)
+        {
+            levelText.Update(seconds);
+            _levelTextTimeLeft -= seconds;
+        }
+
+        if (_levelTextTimeLeft <= 0)
+            _levelText = null;
 
         if (input.IsDown(Key.Space) || input.IsDown(Key.W) || input.IsDown(Key.Up))
         {
