@@ -1,0 +1,112 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+    working-directory: RobiniaWood
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: cshift-*-linux-x64-standalone
+            compiler: ./cshiftc
+            artifact: RobiniaWood-linux-x64
+            files: RobiniaWood/bin/RobiniaWood
+          - os: windows-latest
+            asset: cshift-*-windows-x64-standalone.exe
+            compiler: ./cshiftc.exe
+            artifact: RobiniaWood-windows-x64
+            files: RobiniaWood/bin/RobiniaWood.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # the compiler of the latest release: one file with clang and the C library (Windows) inside
+      - name: Download CShift
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo Robert-Schneckenhaus/CShift --pattern "${{ matrix.asset }}" --output "${{ matrix.compiler }}"
+          chmod +x "${{ matrix.compiler }}"
+          "${{ matrix.compiler }}" --version
+
+      - name: Build
+        run: ${{ matrix.compiler }} build
+
+      - name: Build the page for the browser
+        if: runner.os == 'Linux'
+        run: ${{ matrix.compiler }} publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: RobiniaWood-web
+          path: RobiniaWood/bin/RobiniaWood.html
+
+  # the programs with the files of "assets" in cshift.json next to them, the page as it is and as index.html for itch.io
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Pack
+        run: |
+          version=$(jq -r .version cshift.json)
+
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::the tag $GITHUB_REF_NAME does not match the version $version in cshift.json"
+            exit 1
+          fi
+
+          artifacts="$GITHUB_WORKSPACE/artifacts"
+          out="$GITHUB_WORKSPACE/release"
+          name="RobiniaWood-$version"
+          mkdir -p "$out"
+
+          pack() {
+            rm -rf "$name"
+            mkdir "$name"
+            cp "$artifacts/$1/"* "$name/"
+            jq -r '.assets[]' cshift.json | xargs -I{} cp -r --parents {} "$name/"
+          }
+
+          pack RobiniaWood-windows-x64
+          zip -qr "$out/$name-windows.zip" "$name"
+
+          pack RobiniaWood-linux-x64
+          chmod +x "$name/RobiniaWood" # artifacts lose the permissions
+          tar -czf "$out/$name-linux.tar.gz" "$name"
+          rm -rf "$name"
+
+          cp "$artifacts/RobiniaWood-web/RobiniaWood.html" "$out/$name.html"
+          cp "$out/$name.html" index.html
+          zip -q "$out/$name-web.zip" index.html
+          rm index.html
+
+          ls -l "$out"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$GITHUB_WORKSPACE"/release/* --title "Robinia Wood $GITHUB_REF_NAME" --generate-notes
