@@ -275,7 +275,7 @@ struct Player
                     _state = PlayerState.Jump;
                 break;
             case PlayerState.Jump:
-                if (_currentJumpHeight < _jumpHeight && _position.Y >= JumpSpeed)
+                if (_currentJumpHeight < _jumpHeight)
                 {
                     _currentJumpHeight += 1;
                     _position.Y -= JumpSpeed;
@@ -372,11 +372,14 @@ struct Player
         if (newX < 0 || newX > level.GetWidth() * 16 - 16)
             return;
 
-        if (x < 0 && IsTileAtPositionBlocking(newX, _position.Y - 1, level, tileset))
+        // above the map nothing blocks
+        bool aboveMap = _position.Y - 1 < 0;
+
+        if (!aboveMap && x < 0 && IsTileAtPositionBlocking(newX, _position.Y - 1, level, tileset))
         {
             return;
         }
-        else if (x > 0 && IsTileAtPositionBlocking(newX + 15, _position.Y - 1, level, tileset))
+        else if (!aboveMap && x > 0 && IsTileAtPositionBlocking(newX + 15, _position.Y - 1, level, tileset))
         {
             return;
         }

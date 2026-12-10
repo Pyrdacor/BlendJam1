@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Graphics;
 using System.Image;
@@ -11,9 +12,256 @@ const ReadOnlySlice<uint32> DawnColors = [ 0xff2b3a67, 0xff3f4c7c, 0xff5d5f8f, 0
 const ReadOnlySlice<uint32> NightColors = [ 0xff03040b, 0xff050814, 0xff080c1c, 0xff0b1226, 0xff101a30, 0xff16223b, 0xff1e2c47, 0xff2a3954 ];
 const ReadOnlySlice<ReadOnlySlice<uint32>> DaytimeColors = [DuskColors, DayColors, DawnColors, NightColors];
 const ReadOnlySlice<uint32> SunColors = [ 0xffffb347, 0xfffff3b0, 0xffffd59a ];
+const ReadOnlySlice<uint32> CloudColors = [ 0xffe6aab8, 0xfff4f7fb, 0xfff7d9c8, 0xff3a4660 ];
+const ReadOnlySlice<uint32> CloudShadowColors = [ 0xffa8708f, 0xffc9d6e6, 0xffd9b0a8, 0xff283248 ];
+const int CloudCount = 5;
+const int CloudMargin = 90;
+const int CloudShadowHeight = 2;
+const int CloudScrollPercent = 10;
+
+struct _CloudPuff
+{
+    int X;
+    int RadiusX;
+    int RadiusY;
+}
+
+struct _CloudRun
+{
+    int X;
+    int Y;
+    int Width;
+    bool Shadow;
+}
+
+struct _Cloud
+{
+    double X;
+    int Y;
+    double Speed;
+    List<_CloudRun> Runs;
+}
 
 struct Sky
 {
+    _Cloud[] _clouds;
+    double _cloudTime;
+
+    static Sky Create()
+    {
+        var random = Random.Create(11);
+        var clouds = new _Cloud[CloudCount];
+
+        for (int i = 0; i < CloudCount; i += 1)
+        {
+            int width = random.Next(36, 73);
+            int puffCount = width / 14 + 2;
+            var puffs = new _CloudPuff[puffCount];
+
+            for (int p = 0; p < puffCount; p += 1)
+            {
+                double middleDistance = Math.Abs(p * 2 - (puffCount - 1)) / (double)(puffCount - 1);
+                int radiusY = Math.Max(4, (int)(11 - middleDistance * 6) + random.Next(0, 3));
+                int radiusX = radiusY * 5 / 4 + random.Next(0, 3);
+                puffs[p] = _CloudPuff { X = 4 + p * (width - 8) / (puffCount - 1), RadiusX = radiusX, RadiusY = radiusY };
+            }
+
+            int y = 24 + i * 14 + random.Next(0, 7);
+
+            clouds[i] = _Cloud
+            {
+                X = random.Next(0, 320 + CloudMargin),
+                Y = y,
+                Speed = 2.0 + y / 15.0,
+                Runs = _BuildShape(puffs)
+            };
+        }
+
+        return new { _clouds = clouds, _cloudTime = 0.0 };
+    }
+
+    void Update(double seconds)
+    {
+        _cloudTime += seconds;
+    }
+
+    void _DrawClouds(ref Canvas canvas, Color color, Color shadowColor, int scroll)
+    {
+        int span = canvas.Target.Width + CloudMargin * 2;
+
+        foreach (const ref var cloud in _clouds)
+        {
+            double x = cloud.X + cloud.Speed * _cloudTime - scroll * CloudScrollPercent / 100.0;
+            int left = (int)((x % span + span) % span) - CloudMargin;
+
+            for (int i = 0; i < cloud.Runs.Count(); i += 1)
+            {
+                var run = cloud.Runs[i];
+                canvas.FillRect(Rect { X = left + run.X, Y = cloud.Y + run.Y, Width = run.Width, Height = 1 },
+                    run.Shadow ? shadowColor : color);
+            }
+        }
+    }
+
+    static List<_CloudRun> _BuildShape(_CloudPuff[] puffs)
+    {
+        int left = puffs[0].X - puffs[0].RadiusX;
+        int right = puffs[0].X + puffs[0].RadiusX;
+        int top = 0;
+
+        foreach (const ref var puff in puffs)
+        {
+            left = Math.Min(left, puff.X - puff.RadiusX);
+            right = Math.Max(right, puff.X + puff.RadiusX);
+            top = Math.Min(top, _PuffBottom(puff) - puff.RadiusY * 2);
+        }
+
+        int width = right - left + 1;
+        int height = -top;
+        var lit = new bool[width * height];
+
+        foreach (const ref var puff in puffs)
+        {
+            int centerY = _PuffBottom(puff) - puff.RadiusY - top;
+
+            for (int dy = -puff.RadiusY; dy <= puff.RadiusY; dy += 1)
+            {
+                int y = centerY + dy;
+
+                if (y >= height - CloudShadowHeight)
+                    break;
+
+                double t = Math.Abs(dy) / (puff.RadiusY + 0.5);
+                int half = (int)(puff.RadiusX * Math.Sqrt(1.0 - t * t));
+
+                for (int x = puff.X - half - left; x <= puff.X + half - left; x += 1)
+                {
+                    lit[y * width + x] = true;
+                }
+            }
+        }
+
+        bool changed = true;
+
+        while (changed)
+        {
+            changed = false;
+
+            for (int y = 0; y < height; y += 1)
+            {
+                int x = 0;
+
+                while (x < width)
+                {
+                    int start = x;
+
+                    while (x < width && lit[y * width + x])
+                    {
+                        x += 1;
+                    }
+
+                    if (x == start)
+                    {
+                        x += 1;
+                    }
+                    else if (x - start <= 2 && !_IsRowSet(lit, width, height, start, x, y - 1))
+                    {
+                        for (int i = start; i < x; i += 1)
+                        {
+                            lit[y * width + i] = false;
+                        }
+
+                        changed = true;
+                    }
+                }
+            }
+
+            for (int y = 0; y < height; y += 1)
+            {
+                for (int x = 0; x < width; x += 1)
+                {
+                    if (!lit[y * width + x])
+                        continue;
+
+                    bool vertical = _IsSet(lit, width, height, x, y - 1) || _IsSet(lit, width, height, x, y + 1);
+                    bool horizontal = _IsSet(lit, width, height, x - 1, y) || _IsSet(lit, width, height, x + 1, y);
+
+                    if (!vertical || !horizontal)
+                    {
+                        lit[y * width + x] = false;
+                        changed = true;
+                    }
+                }
+            }
+
+            for (int y = 0; y < height - 1; y += 1)
+            {
+                for (int x = 1; x < width - 1; x += 1)
+                {
+                    if (!lit[y * width + x] && lit[y * width + x - 1] && lit[y * width + x + 1] && lit[(y + 1) * width + x])
+                    {
+                        lit[y * width + x] = true;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        var runs = List<_CloudRun>.Create();
+
+        for (int y = 0; y < height; y += 1)
+        {
+            int x = 0;
+
+            while (x < width)
+            {
+                int kind = _ShapePixel(lit, width, height, x, y);
+                int start = x;
+
+                while (x < width && _ShapePixel(lit, width, height, x, y) == kind)
+                {
+                    x += 1;
+                }
+
+                if (kind != 0)
+                {
+                    runs.Add(_CloudRun { X = start + left, Y = y + top, Width = x - start, Shadow = kind == 2 });
+                }
+            }
+        }
+
+        return runs;
+    }
+
+    static int _PuffBottom(const ref _CloudPuff puff)
+    {
+        return puff.RadiusY / 2 - CloudShadowHeight;
+    }
+
+    static bool _IsSet(bool[] mask, int width, int height, int x, int y)
+    {
+        return x >= 0 && x < width && y >= 0 && y < height && mask[y * width + x];
+    }
+
+    static bool _IsRowSet(bool[] mask, int width, int height, int start, int end, int y)
+    {
+        for (int x = start; x < end; x += 1)
+        {
+            if (_IsSet(mask, width, height, x, y))
+                return true;
+        }
+
+        return false;
+    }
+
+    static int _ShapePixel(bool[] mask, int width, int height, int x, int y)
+    {
+        if (mask[y * width + x])
+            return 1;
+
+        return _IsSet(mask, width, height, x, y - CloudShadowHeight) ? 2 : 0;
+    }
+
     static void _DrawMoon(ref Canvas canvas, const ref Circle circle, const ref Time time)
     {
         var cx = circle.CenterX;
@@ -78,7 +326,7 @@ struct Sky
         canvas.DrawImage(moonImage, left, top);
     }
 
-    void Render(ref Canvas canvas, const ref Time time)
+    void Render(ref Canvas canvas, const ref Time time, int scroll)
     {
         var daytime = time.GetDaytime();
         var blendFactor = time.GetDaytimeBlendFactor();
@@ -122,5 +370,17 @@ struct Sky
             _DrawMoon(ref canvas, area, time);
             canvas.SetClip(new { X = 0, Y = 0, Width = canvas.Target.Width, Height = canvas.Target.Height });
         }
+
+        var cloudColor = Color.FromArgb(CloudColors[(int)daytime]);
+        var cloudShadowColor = Color.FromArgb(CloudShadowColors[(int)daytime]);
+
+        if (blendFactor != 0)
+        {
+            int next = ((int)daytime + 1) % 4;
+            cloudColor = BlendColors(cloudColor, Color.FromArgb(CloudColors[next]), blendFactor);
+            cloudShadowColor = BlendColors(cloudShadowColor, Color.FromArgb(CloudShadowColors[next]), blendFactor);
+        }
+
+        _DrawClouds(ref canvas, cloudColor, cloudShadowColor, scroll);
     }
 }

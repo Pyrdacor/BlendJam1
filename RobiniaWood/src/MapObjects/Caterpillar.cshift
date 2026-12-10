@@ -35,6 +35,7 @@ struct Caterpillar : IMapObject
     int _nextCellY;
     Direction _nextFloor;
     bool _turned;
+    bool _placed;
 
     static Error<void> Init(string filename)
     {
@@ -64,7 +65,8 @@ struct Caterpillar : IMapObject
             _nextCellX = x,
             _nextCellY = y,
             _nextFloor = Direction.Down,
-            _turned = false
+            _turned = false,
+            _placed = false
         };
     }
 
@@ -93,6 +95,12 @@ struct Caterpillar : IMapObject
         // walked out of the level in any direction -> vanish
         if (_cellX < 0 || _cellX >= level.GetWidth() || _cellY < 0 || _cellY >= level.GetHeight())
             return false;
+
+        if (!_placed)
+        {
+            _placed = true;
+            _PlaceOnSurface(level, tileset);
+        }
 
         // seconds is the time since the last frame
         _time += seconds;
@@ -164,6 +172,39 @@ struct Caterpillar : IMapObject
             return false;
 
         return level.GetTile(x, y, tileset) is TileInfo tile && tile.GetType() != TileType.Checkpoint;
+    }
+
+    // the ground if there is one, else the ceiling, else a wall
+    void _PlaceOnSurface(const ref Level level, const ref Tileset tileset)
+    {
+        if (_IsSolid(_cellX, _cellY + 1, level, tileset))
+            return; // on the ground, as spawned
+
+        if (_IsSolid(_cellX, _cellY - 1, level, tileset))
+        {
+            _floor = Direction.Up;
+            _direction = Direction.Left;
+        }
+        else if (_IsSolid(_cellX - 1, _cellY, level, tileset))
+        {
+            _floor = Direction.Left;
+            _direction = Direction.Up;
+        }
+        else if (_IsSolid(_cellX + 1, _cellY, level, tileset))
+        {
+            _floor = Direction.Right;
+            _direction = Direction.Up;
+        }
+        else
+        {
+            return;
+        }
+
+        _position = _FootPoint(_cellX, _cellY, _floor);
+        _start = _position;
+        _firstHalf = _direction;
+        _secondHalf = _direction;
+        _nextFloor = _floor;
     }
 
     void _PickMove(const ref Level level, const ref Tileset tileset)

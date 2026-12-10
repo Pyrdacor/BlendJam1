@@ -1,0 +1,126 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+
+const int BackgroundPeriod = 640;
+const int BackgroundBottom = 256;
+
+const ReadOnlySlice<uint32> MountainColors = [ 0xff8a4a6a, 0xff8fa8c8, 0xffb89aaa, 0xff1e2a40 ];
+const ReadOnlySlice<uint32> HillColors = [ 0xff5a3450, 0xff5f8a6a, 0xff6f7c6e, 0xff16202f ];
+const ReadOnlySlice<uint32> ForestColors = [ 0xff2e1f33, 0xff2f5a3c, 0xff3b4a3a, 0xff0c121a ];
+
+struct _BackgroundLayer
+{
+    int[] Tops;
+    int ScrollPercent;
+    ReadOnlySlice<uint32> Colors;
+}
+
+struct Background
+{
+    _BackgroundLayer[] _layers;
+
+    static Background Create()
+    {
+        var random = Random.Create(7);
+
+        return new
+        {
+            _layers =
+            [
+                _BackgroundLayer { Tops = _Mountains(ref random), ScrollPercent = 15, Colors = MountainColors },
+                _BackgroundLayer { Tops = _Hills(), ScrollPercent = 35, Colors = HillColors },
+                _BackgroundLayer { Tops = _Forest(ref random), ScrollPercent = 60, Colors = ForestColors }
+            ]
+        };
+    }
+
+    static double _Wave(int x, int cycles, double phase)
+    {
+        return Math.Sin(x * cycles * 2.0 * Math.PI / BackgroundPeriod + phase);
+    }
+
+    static int[] _Mountains(ref Random random)
+    {
+        var tops = new int[BackgroundPeriod];
+        double p1 = random.Next(0, 628) / 100.0;
+        double p2 = random.Next(0, 628) / 100.0;
+
+        for (int x = 0; x < BackgroundPeriod; x += 1)
+        {
+            double peaks = 1.0 - Math.Abs(_Wave(x, 7, p1));
+            double height = 28 + 10 * _Wave(x, 2, p2) + 16 * peaks + 3 * _Wave(x, 23, p1 + p2);
+            tops[x] = 160 - (int)height;
+        }
+
+        return tops;
+    }
+
+    static int[] _Hills()
+    {
+        var tops = new int[BackgroundPeriod];
+
+        for (int x = 0; x < BackgroundPeriod; x += 1)
+        {
+            double height = 30 + 10 * _Wave(x, 3, 0.5) + 6 * _Wave(x, 8, 2.0) + 2 * _Wave(x, 19, 1.0);
+            tops[x] = 190 - (int)height;
+        }
+
+        return tops;
+    }
+
+    static int[] _Forest(ref Random random)
+    {
+        var tops = new int[BackgroundPeriod];
+
+        for (int x = 0; x < BackgroundPeriod; x += 1)
+        {
+            tops[x] = 200 - (int)(4 * _Wave(x, 5, 1.5));
+        }
+
+        int treeX = 0;
+
+        while (treeX < BackgroundPeriod)
+        {
+            int height = random.Next(14, 30);
+            int halfWidth = height / 3 + 1;
+            int top = tops[treeX] - height;
+
+            for (int dx = -halfWidth; dx <= halfWidth; dx += 1)
+            {
+                int x = ((treeX + dx) % BackgroundPeriod + BackgroundPeriod) % BackgroundPeriod;
+                int y = top + Math.Abs(dx) * 3; // three pixels down per pixel to the side
+
+                if (y < tops[x])
+                    tops[x] = y;
+            }
+
+            treeX += random.Next(6, 14);
+        }
+
+        return tops;
+    }
+
+    void Render(ref Canvas canvas, const ref Time time, int scroll)
+    {
+        var daytime = time.GetDaytime();
+        var blendFactor = time.GetDaytimeBlendFactor();
+        int width = canvas.Target.Width;
+
+        foreach (const ref var layer in _layers)
+        {
+            var color = Color.FromArgb(layer.Colors[(int)daytime]);
+
+            if (blendFactor != 0)
+                color = BlendColors(color, Color.FromArgb(layer.Colors[((int)daytime + 1) % 4]), blendFactor);
+
+            int offset = scroll * layer.ScrollPercent / 100;
+
+            for (int x = 0; x < width; x += 1)
+            {
+                int top = layer.Tops[(x + offset) % BackgroundPeriod];
+                canvas.FillRect(Rect { X = x, Y = top, Width = 1, Height = BackgroundBottom - top }, color);
+            }
+        }
+    }
+}

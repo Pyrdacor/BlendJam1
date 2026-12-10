@@ -17,6 +17,8 @@ struct Game
     UI _ui;
     Time _time;
     Sky _sky;
+    Background _background;
+    double _menuScroll;
     int _mapScroll;
     bool _jumpKeyDown;
     bool _inMenu;
@@ -42,7 +44,9 @@ struct Game
             _player = try Player.Create("gfx/objects/player.png"),
             _ui = try UI.Create("gfx/ui/heart.png"),
             _time = Time.Create(7, 0), // start at 7:00
-            _sky = Sky {},
+            _sky = Sky.Create(),
+            _background = Background.Create(),
+            _menuScroll = 0,
             _mapScroll = 0,
             _jumpKeyDown = false,
             _inMenu = true,
@@ -139,7 +143,8 @@ struct Game
 
     void _RenderMenu(ref Canvas canvas)
     {
-        _sky.Render(ref canvas, _time);
+        _sky.Render(ref canvas, _time, (int)_menuScroll);
+        _background.Render(ref canvas, _time, (int)_menuScroll);
 
         _DrawCentered(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
 
@@ -171,7 +176,8 @@ struct Game
             return;
         }
 
-        _sky.Render(ref canvas, _time);
+        _sky.Render(ref canvas, _time, _mapScroll);
+        _background.Render(ref canvas, _time, _mapScroll);
         _level.Render(ref canvas, ref _tileset, _mapScroll);
         _player.Render(ref canvas, _mapScroll);
         _ui.Render(ref canvas, _player);
@@ -186,9 +192,12 @@ struct Game
     void Update(const ref Input input, double seconds)
     {
         _time.Update(seconds);
+        _sky.Update(seconds);
 
         if (_inMenu)
         {
+            _menuScroll += seconds * 40;
+
             if (input.JustPressed(Key.Enter) || input.MousePressed)
             {
                 if (StartRun() is error err)
