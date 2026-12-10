@@ -64,3 +64,5 @@ FFFF80FF
 FFFF81FF
 ; 32 data center right window
 FFFF82FF
+; 33 grass with plant
+FF8F8A00

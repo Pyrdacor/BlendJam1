@@ -8,6 +8,7 @@ const int MoveSpeed = 1;
 const int JumpSpeed = 1;
 const int FallSpeed = 2;
 const double InvulnerableTime = 1.5;
+const double ExitDelay = 2.0;
 const double MaxLevelScore = 10000;
 const double ScorePenaltyPerSecond = 50;
 const double SecondsPerMissingHeart = 5; // each missing heart counts as if the level took this much longer
@@ -65,6 +66,8 @@ struct Player
     int _doorTileX;
     int _doorTileY;
     Optional<Text> _completeText;
+    int _exitDirection;
+    double _exitStartTime;
     double _levelTime; // seconds on the level, stops when the heist begins
 
     static Error<Player> Create(string imagePath)
@@ -124,6 +127,8 @@ struct Player
                 _NextHeistStep(1.5, _HeistStep.ShowText);
                 break;
             case _HeistStep.ShowText:
+                _exitDirection = _position.X + 8 < level.GetWidth() * 8 ? -1 : 1;
+                _exitStartTime = _time + ExitDelay;
                 Sounds.Play(SoundEffect.Fanfare);
                 SetCompleteText($"Congratulations!\n\nYou stole water from the evil data center\nfor the poor plants who can't afford any.\n\nYou are a true hero!\n\nTime: {GetLevelTimeString()}   Score: {GetLevelScore()}\n\n<Click or key to continue>", true);
                 _NextHeistStep(0, _HeistStep.Complete);
@@ -247,6 +252,18 @@ struct Player
 
         _CheckHeistStep(level, tileset);
 
+        if (_exitDirection != 0 && _time >= _exitStartTime)
+        {
+            _lookLeft = _exitDirection < 0;
+            _position.X += _exitDirection * MoveSpeed;
+
+            if (_position.X < -16 || _position.X > level.GetWidth() * 16)
+            {
+                _visible = false;
+                _exitDirection = 0;
+            }
+        }
+
         if (_heistStep == _HeistStep.Complete)
         {
             // Wait for click / key
@@ -366,6 +383,12 @@ struct Player
         if (!_controllable)
             return;
 
+        Walk(x, level, tileset);
+    }
+
+    /// Moves like `Move`, also while the controls are locked: for scenes like the intro.
+    void Walk(int x, const ref Level level, const ref Tileset tileset)
+    {
         if (x == 0)
             return;
 
@@ -421,7 +444,7 @@ struct Player
 
     void _CheckMapObjectCollisions(const ref Level level)
     {
-        if (!_visible || _hitPoints == 0 || _time < _invulnerableUntil)
+        if (!_visible || _hitPoints == 0 || _time < _invulnerableUntil || _heistStep != _HeistStep.None)
             return;
 
         foreach (const ref var mapObject in level.GetMapObjects())
@@ -451,6 +474,11 @@ struct Player
         }
     }
 
+    void SetControllable(bool controllable)
+    {
+        _controllable = controllable;
+    }
+
     /// Puts the player at the start of a level with full hit points and every level state cleared.
     void ResetForLevel(Point spawnPosition)
     {
@@ -469,6 +497,7 @@ struct Player
         _doorTileX = 0;
         _doorTileY = 0;
         _completeText = null;
+        _exitDirection = 0;
         _levelTime = 0;
     }
 

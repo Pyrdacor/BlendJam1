@@ -1,0 +1,7 @@
+# Each line specifies a map object.
+# Black pixels mark their positions on the map.
+# Line format: type;event
+# For types see MapObject.cshift
+# Events are ids (0 = none), into eventsX.txt where X is the same as in levelX.txt
+
+# no map objects in the intro

@@ -91,7 +91,7 @@ struct Sky
 
         foreach (const ref var cloud in _clouds)
         {
-            double x = cloud.X + cloud.Speed * _cloudTime - scroll * CloudScrollPercent / 100.0;
+            double x = cloud.X - cloud.Speed * _cloudTime - scroll * CloudScrollPercent / 100.0;
             int left = (int)((x % span + span) % span) - CloudMargin;
 
             for (int i = 0; i < cloud.Runs.Count(); i += 1)
