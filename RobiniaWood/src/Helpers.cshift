@@ -2,6 +2,12 @@ using System;
 using System.Drawing;
 using System.Graphics;
 
+/// Only WebAssembly is 32-bit -> browser (hacky but ok for now)
+bool IsBrowser()
+{
+    return sizeof(nint) == 4;
+}
+
 void DrawCenteredText(ref Canvas canvas, Font font, int y, StringSlice text, Color color)
 {
     int x = (canvas.Target.Width - font.Measure(text)) / 2;

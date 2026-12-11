@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{name}}</title>
+<style>
+    :root { color-scheme: dark; --chrome: 80px; }
+    body {
+        margin: 0; min-height: 100vh; box-sizing: border-box; padding: 16px;
+        display: flex; flex-direction: column; align-items: center; gap: 12px;
+        background: #15171c; color: #d8dbe2; font: 14px/1.4 system-ui, sans-serif;
+    }
+    header { width: min(100%, 960px); display: flex; align-items: baseline; gap: 12px; }
+    h1 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+    #status { margin-left: auto; color: #8a90a0; font-size: 13px; white-space: nowrap; }
+    canvas {
+        display: none; max-width: 100%; height: auto; background: #000; border-radius: 4px; outline: none;
+        image-rendering: pixelated;
+    }
+    canvas.shown { display: block; }
+    pre {
+        margin: 0; width: min(100%, 960px); box-sizing: border-box; max-height: 25vh; overflow: auto;
+        padding: 10px 12px; background: #0d0e12; border: 1px solid #2a2e38; border-radius: 6px;
+        font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    pre:empty { display: none; }
+
+    #touch { display: none; }
+    body.touch { --chrome: 16px; padding: 8px; }
+    body.touch header { display: none; }
+    body.touch #touch { display: block; }
+    #touch button {
+        position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); width: 72px; height: 72px; padding: 0;
+        border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 50%; background: rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.85); font-size: 28px; line-height: 1;
+        touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    #touch button.down { background: rgba(255, 255, 255, 0.4); }
+    #left { left: calc(16px + env(safe-area-inset-left)); }
+    #right { left: calc(100px + env(safe-area-inset-left)); }
+    #touch #jump { right: calc(16px + env(safe-area-inset-right)); width: 84px; height: 84px; }
+</style>
+</head>
+<body>
+<header><h1 id="title">{{name}}</h1><span id="status" role="status">Loading ...</span></header>
+<canvas id="screen" tabindex="0" aria-label="{{name}}" style="width: min(960px, 100%, calc((100dvh - var(--chrome)) * 1.25))"></canvas>
+<pre id="output" aria-live="polite"></pre>
+<div id="touch">
+    <button id="left" data-key="37" aria-label="Left">&#9664;</button>
+    <button id="right" data-key="39" aria-label="Right">&#9654;</button>
+    <button id="jump" data-key="38" aria-label="Jump">&#9650;</button>
+</div>
+<script>
+(() => {
+    const canvas = document.getElementById("screen");
+    const buttons = [...document.querySelectorAll("#touch button")];
+    const held = new Map(); // key code -> fingers on its button
+    const fingers = new Map(); // pointer id -> key code under it (0: none)
+
+    if (matchMedia("(pointer: coarse)").matches)
+        document.body.classList.add("touch");
+
+    addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
+
+    // the game reads the key code of the events of the canvas, as it does for a real key
+    const send = (type, code) => {
+        const event = new KeyboardEvent(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "keyCode", { get: () => code });
+        canvas.dispatchEvent(event);
+    };
+
+    const show = () => {
+        for (const button of buttons)
+            button.classList.toggle("down", held.has(Number(button.dataset.key)));
+    };
+
+    const press = (code) => {
+        const count = held.get(code) ?? 0;
+        held.set(code, count + 1);
+
+        if (count === 0)
+            send("keydown", code);
+    };
+
+    const release = (code) => {
+        const count = held.get(code) ?? 0;
+
+        if (count > 1) {
+            held.set(code, count - 1);
+            return;
+        }
+
+        held.delete(code);
+
+        if (count === 1)
+            send("keyup", code);
+    };
+
+    const codeAt = (e) => {
+        const button = document.elementFromPoint(e.clientX, e.clientY)?.closest("#touch button");
+        return button ? Number(button.dataset.key) : 0;
+    };
+
+    const move = (e) => {
+        const code = codeAt(e);
+        const old = fingers.get(e.pointerId) ?? 0;
+
+        if (code === old)
+            return;
+
+        if (old)
+            release(old);
+
+        if (code)
+            press(code);
+
+        fingers.set(e.pointerId, code);
+        show();
+    };
+
+    const end = (e) => {
+        const old = fingers.get(e.pointerId);
+
+        if (old)
+            release(old);
+
+        fingers.delete(e.pointerId);
+        show();
+    };
+
+    const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+
+    if (Audio) {
+        const probe = new Audio();
+        const soundAllowed = probe.state === "running";
+        probe.close();
+
+        if (soundAllowed) {
+            const start = () => {
+                send("keydown", 13);
+                send("keyup", 13);
+            };
+
+            if (canvas.classList.contains("shown")) {
+                start();
+            } else {
+                const observer = new MutationObserver(() => {
+                    if (canvas.classList.contains("shown")) {
+                        observer.disconnect();
+                        start();
+                    }
+                });
+                observer.observe(canvas, { attributes: true, attributeFilter: ["class"] });
+            }
+        }
+    }
+
+    for (const button of buttons) {
+        button.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            button.setPointerCapture(e.pointerId);
+            move(e);
+        });
+        button.addEventListener("pointermove", (e) => {
+            if (fingers.has(e.pointerId))
+                move(e);
+        });
+        button.addEventListener("pointerup", end);
+        button.addEventListener("pointercancel", end);
+        button.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+})();
+</script>
+{{program}}
+</body>
+</html>

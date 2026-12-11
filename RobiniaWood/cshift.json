@@ -1,9 +1,10 @@
 {
 	"name": "RobiniaWood",
-	"version": "1.04",
+	"version": "1.05",
 	"type": "executable",
 	"sources": ["src"],
 	"output": "bin/RobiniaWood",
+	"page": "web/page.html",
 	"optimize": 2,
 	"assets": ["data", "gfx/tileset.png", "gfx/objects", "gfx/ui", "sound/break.wav", "sound/cactus_shoot.wav", "sound/checkpoint.wav", "sound/hit.wav", "sound/huh.wav", "sound/jump.wav", "sound/swoosh.wav", "sound/hurt.wav", "sound/fanfare.wav", "sound/gameover.wav", "sound/powerup.wav", "sound/music_level.wav", "sound/music_menu.wav", "sound/heist_start.wav"]
 }

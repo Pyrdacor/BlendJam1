@@ -51,11 +51,11 @@ int Main()
         var input = window.Input();
         if (input.JustPressed(Key.Escape))
         {
-            // Esc in the game goes back to the menu, in the menu it quits
-            if (game.IsInMenu())
+            // Esc in the game goes back to the menu, in the menu it quits (not in the browser: that would stop the page)
+            if (!game.IsInMenu())
+                game.ReturnToMenu();
+            else if (!IsBrowser())
                 break;
-
-            game.ReturnToMenu();
         }
         Update(ref game, input, window.DeltaTime());
         Sounds.Update(window.DeltaTime());

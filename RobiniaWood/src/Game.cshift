@@ -113,9 +113,12 @@ struct Game
 
     void ReturnToMenu()
     {
-        if (_intro is Intro)
+        if (_intro is Intro intro)
         {
-            _intro = null;
+            // on the start screen Esc starts the intro like any other key
+            if (!intro.IsWaitingForStart())
+                _intro = null;
+
             return;
         }
 
@@ -205,7 +208,9 @@ struct Game
             DrawCenteredText(ref canvas, font, 124, $"Last run: {_lastRunScore}", Color.White());
 
         DrawCenteredText(ref canvas, font, 180, "<Press Enter, Space or click to start>", Color.White());
-        DrawCenteredText(ref canvas, font, 194, "<Esc to quit>", Color.White());
+
+        if (!IsBrowser())
+            DrawCenteredText(ref canvas, font, 194, "<Esc to quit>", Color.White());
         DrawCenteredText(ref canvas, font, 244, $"v{_GetVersion()}", Color.LightGray());
     }
 

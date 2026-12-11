@@ -33,10 +33,15 @@ struct Intro
         return new
         {
             _level = level,
-            _waitingForStart = sizeof(nint) == 4, // only the browser version is 32-bit (WebAssembly)
+            _waitingForStart = IsBrowser(),
             _block = 0,
             _text = StoryText.Create(IntroTexts[0])
         };
+    }
+
+    bool IsWaitingForStart()
+    {
+        return _waitingForStart;
     }
 
     /// Returns false when the intro is over or skipped.
