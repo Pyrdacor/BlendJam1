@@ -1,6 +1,6 @@
 {
 	"name": "RobiniaWood",
-	"version": "1.03",
+	"version": "1.04",
 	"type": "executable",
 	"sources": ["src"],
 	"output": "bin/RobiniaWood",

@@ -5,16 +5,18 @@ using System.Image;
 struct UI
 {
     Image _hearts;
+    Image _life;
 
-    static Error<UI> Create(string heartFileName)
+    static Error<UI> Create(string heartFileName, string lifeFileName)
     {
         return new
         {
-            _hearts = try Image.Load(heartFileName)
+            _hearts = try Image.Load(heartFileName),
+            _life = try Image.Load(lifeFileName)
         };
     }
-    
-    void Render(ref Canvas canvas, const ref Player player)
+
+    void Render(ref Canvas canvas, const ref Player player, int lives)
     {
         int hp = player.GetHitPoints();
         int maxHp = player.GetMaxHitPoints();
@@ -22,6 +24,9 @@ struct UI
         int fullHeartCount = hp / 2;
         bool halfHeart = (hp & 1) != 0;
         int x = canvas.Target.Width - heartCount * 10 - 4;
+
+        for (int i = 0; i < lives; i += 1)
+            canvas.DrawImage(_life, x - 1 + i * 11, 10);
 
         for (int i = 0; i < fullHeartCount; i += 1)
         {
