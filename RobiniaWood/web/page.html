@@ -130,6 +130,23 @@
         show();
     };
 
+    const fitCanvas = () => {
+        canvas.width = 320;
+        canvas.height = 256;
+    };
+
+    if (canvas.classList.contains("shown")) {
+        fitCanvas();
+    } else {
+        const observer = new MutationObserver(() => {
+            if (canvas.classList.contains("shown")) {
+                observer.disconnect();
+                fitCanvas();
+            }
+        });
+        observer.observe(canvas, { attributes: true, attributeFilter: ["class"] });
+    }
+
     const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 
     if (Audio) {
