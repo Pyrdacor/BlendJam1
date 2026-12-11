@@ -8,7 +8,7 @@ Image CactusImage;
 struct Cactus : IMapObject
 {
     const int Width = 16;
-    const int Height = 25;
+    const int Height = 22;
     const int ImageWidth = 16;
     const int ImageHeight = 32;
     const double ShootDelay = 3.0;
