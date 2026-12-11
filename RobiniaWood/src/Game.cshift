@@ -55,6 +55,7 @@ struct Game
         try Cactus.Init("gfx/objects/cactus.png");
         try CactusNeedle.Init("gfx/objects/cactus_needle.png");
         try Heart.Init("gfx/objects/heart.png");
+        try AngryBird.Init("gfx/objects/angry_bird.png");
 
         var game = Game
         {

@@ -1,0 +1,63 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+using System.Image;
+
+Image AngryBirdImage;
+
+struct AngryBird : IMapObject
+{
+    const int Y = 4;
+    const int Height = 7;
+    const int ImageWidth = 16;
+    const int ImageHeight = 16;
+    const double FPS = 8;
+    const double PixelsPerSecond = 40;
+
+    int _frame;
+    Point _spawnPosition;
+    double _time; // total seconds since spawn
+    int _x;
+
+    static Error<void> Init(string filename)
+    {
+        AngryBirdImage = try Image.Load(filename);
+    }
+
+    /// x and y in tiles
+    static AngryBird Spawn(int x, int y)
+    {
+        return new
+        {
+            _frame = 0,
+            _spawnPosition = Point { X = x * 16, Y = y * 16 },
+            _time = 0.0,
+            _x = x * 16
+        };
+    }
+
+    bool Update(double seconds, ref Level level, const ref Tileset tileset, ref Player player)
+    {
+        // seconds is the time since the last frame
+        _time += seconds;
+
+        _frame = (int)Math.Floor(_time * FPS) % 2;
+
+        int width = level.GetWidth() * 16;
+        _x = (_spawnPosition.X - (int)Math.Round((PixelsPerSecond * _time)) % width + width) % width;
+
+        return true;
+    }
+
+    bool CollidesWithPlayer(const ref Player player)
+    {
+        var hitbox = Rect { X = _x, Y = _spawnPosition.Y + Y, Width = ImageWidth, Height = Height };
+
+        return hitbox.Intersects(player.GetHitbox());
+    }
+
+    void Render(ref Canvas canvas, int mapScroll)
+    {
+        canvas.DrawImage(AngryBirdImage, Rect { X = _frame * ImageWidth, Y = 0, Width = ImageWidth, Height = ImageHeight }, _x - mapScroll, _spawnPosition.Y);
+    }
+}

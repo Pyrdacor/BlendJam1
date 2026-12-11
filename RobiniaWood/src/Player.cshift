@@ -253,11 +253,65 @@ struct Player
             return false;
 
         if (_GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType &&
-            leftType == TileType.Platform)
+            IsSolidTileType(leftType))
             return true;
 
         return _GetTileTypeBeneathPlayer(_position.X + 8, level, tileset) is TileType rightType &&
-            rightType == TileType.Platform;
+            IsSolidTileType(rightType);
+    }
+
+    bool _IsLavaBeneathPlayer(const ref Level level, const ref Tileset tileset)
+    {
+        if (_position.Y % 16 != 0)
+            return false;
+
+        if (_GetTileTypeBeneathPlayer(_position.X + 7, level, tileset) is TileType leftType && leftType == TileType.Lava)
+            return true;
+
+        return _GetTileTypeBeneathPlayer(_position.X + 8, level, tileset) is TileType rightType && rightType == TileType.Lava;
+    }
+
+    bool _TouchesTile(Rect area, TileType type, const ref Level level, const ref Tileset tileset)
+    {
+        int bottom = area.Y + area.Height - 1;
+        int right = area.X + area.Width - 1;
+
+        if (bottom < 0 || right < 0)
+            return false;
+
+        for (int row = Math.Max(0, area.Y) / 16; row <= bottom / 16; row += 1)
+        {
+            for (int column = Math.Max(0, area.X) / 16; column <= right / 16; column += 1)
+            {
+                if (_GetTileType(column * 16, row * 16, level, tileset) is not TileType tileType || tileType != type)
+                    continue;
+
+                if (type != TileType.Fire)
+                    return true;
+
+                var flames = Rect { X = column * 16 + 3, Y = row * 16 + 6, Width = 10, Height = 10 };
+
+                if (flames.Intersects(area))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    void _CheckTileDamage(const ref Level level, const ref Tileset tileset)
+    {
+        if (!_visible || _hitPoints == 0 || _time < _invulnerableUntil || _heistStep != _HeistStep.None)
+            return;
+
+        var hitbox = GetHitbox();
+        var lowerBody = Rect { X = hitbox.X, Y = _position.Y - 16, Width = hitbox.Width, Height = 16 };
+
+        if (_IsLavaBeneathPlayer(level, tileset) || _TouchesTile(lowerBody, TileType.Lava, level, tileset) ||
+            _TouchesTile(hitbox, TileType.Fire, level, tileset))
+        {
+            Hurt(1);
+        }
     }
 
     void Update(const ref Level level, const ref Tileset tileset, double seconds, bool clicked, ref Game game)
@@ -358,6 +412,7 @@ struct Player
         }
 
         _CheckMapObjectCollisions(level);
+        _CheckTileDamage(level, tileset);
 
         int playerTileX = (_position.X + 8) / 16;
         int playerTileY = (_position.Y - 32 + 8) / 16;

@@ -8,8 +8,6 @@ Random BirdPhaseRandom = Random.Create(42);
 
 struct Bird : IMapObject
 {
-    const int Width = 16;
-    const int Height = 16;
     const int ImageWidth = 16;
     const int ImageHeight = 16;
     const double FPS = 4;

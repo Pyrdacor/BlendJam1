@@ -235,6 +235,8 @@ struct Level
                 return Bird.Spawn(position.X, position.Y);
             case MapObjectType.Cactus:
                 return Cactus.Spawn(position.X, position.Y);
+            case MapObjectType.AngryBird:
+                return AngryBird.Spawn(position.X, position.Y);
             case MapObjectType.Heart:
                 return Heart.Spawn(position.X, position.Y);
             default:

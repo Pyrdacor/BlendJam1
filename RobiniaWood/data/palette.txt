@@ -66,3 +66,11 @@ FFFF81FF
 FFFF82FF
 ; 33 grass with plant
 FF8F8A00
+; 34 lava
+FFC1211F
+; 35 dried grass
+FF8E8365
+; 36 dried grass with hole
+FF605945
+; 37 dirt with fire
+FFCC4A00
