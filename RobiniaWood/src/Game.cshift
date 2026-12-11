@@ -8,17 +8,7 @@ const string HighscoreFile = "highscore.txt";
 const ReadOnlySlice<string> ProjectFileLines = embed_lines("cshift.json");
 const double LevelTextTime = 2.0; // seconds "Level N" is shown at the start of a level
 const double LevelTextFadeTime = 0.5; // the last part of LevelTextTime, in which the text fades out
-const double IntroFadeTime = 0.6;
-const int IntroPlayerTargetX = 152;
-const ReadOnlySlice<string> IntroTexts =
-[
-    "For ages, the plant people lived\nin peace and harmony.",
-    "But lately, strange grayish cubes\nhave appeared all over the land.",
-    "The wisest plant sages believe\nthat these 'things' are terribly thirsty\nand drink up all the water.",
-    "Now many poor plants are dying of thirst,\nas they can no longer find any water.",
-    "Unable to bear the suffering\nof her fellow plant citizens,\nRobinia Wood, a brave plant warrior,\nsets out on a mission:",
-    "Steal the water from those 'things'\nand give it to the poor plants!"
-];
+const int AllLevelsBonus = 5000;
 
 struct Game
 {
@@ -34,11 +24,8 @@ struct Game
     int _mapScroll;
     bool _jumpKeyDown;
     bool _jumpLocked;
-    bool _waitingForStart; // in the browser: sound starts only with a click or key, so the intro waits for one
-    bool _inIntro;
-    int _introBlock;
-    double _introBlockTime;
-    Optional<Text> _introText;
+    Optional<Intro> _intro;
+    Optional<Outro> _outro;
     bool _inMenu;
     int _runScore; // points of the levels completed in the current run
     int _lastRunScore;
@@ -68,7 +55,6 @@ struct Game
             _menuScroll = 0,
             _mapScroll = 0,
             _jumpKeyDown = false,
-            _waitingForStart = sizeof(nint) == 4, // only the browser version is 32-bit (WebAssembly)
             _inMenu = true,
             _runScore = 0,
             _lastRunScore = 0,
@@ -78,120 +64,20 @@ struct Game
             _highscore = _LoadHighscore()
         };
 
-        try game._StartIntro();
+        game._intro = try Intro.Create(game._tileset, ref game._player);
         return game;
     }
 
-    Error<void> _StartIntro()
+    /// Returns false when the intro is over.
+    bool _UpdateIntro(const ref Input input, double seconds)
     {
-        _level = try Level.FromFiles("data/intro_level.png", "data/intro_level.txt", _tileset);
-
-        var playerSpawnPosition = _level.GetPlayerSpawnPosition();
-        playerSpawnPosition.Y += 16;
-
-        _player.ResetForLevel(playerSpawnPosition);
-        _player.SetControllable(false);
-        _inIntro = true;
-        _introBlock = 0;
-        _introBlockTime = 0;
-        _introText = _CreateIntroText(0);
+        return _intro is ref Intro intro && intro.Update(input, seconds, ref _player, _tileset);
     }
 
-    void _EndIntro()
+    /// Returns false when the outro is over.
+    bool _UpdateOutro(const ref Input input, double seconds)
     {
-        _inIntro = false;
-        _introText = null;
-        _inMenu = true;
-    }
-
-    static Text _CreateIntroText(int block)
-    {
-        return Text.CreateCentered
-        (
-            IntroTexts[block],
-            Font.Fixed7x13(),
-            Rect { X = 0, Y = 0, Width = 320, Height = 256 },
-            [Color.White()],
-            true
-        );
-    }
-
-    static double _IntroBlockDuration(int block)
-    {
-        return IntroFadeTime * 2 + 1.5 + IntroTexts[block].Length * 0.045;
-    }
-
-    void _UpdateIntro(const ref Input input, double seconds)
-    {
-        if (_waitingForStart)
-        {
-            if (input.Keys.Count() > 0 || input.MousePressed)
-            {
-                _waitingForStart = false;
-                Sounds.PlayMusic(MusicTrack.Menu); // from the beginning, now that it can be heard
-            }
-
-            return;
-        }
-
-        // not at once: the key that started it may still be held (and repeat)
-        bool canSkip = _introBlock > 0 || _introBlockTime > 0.5;
-
-        if (canSkip && (input.Keys.Count() > 0 || input.MousePressed))
-        {
-            _EndIntro();
-            return;
-        }
-
-        _level.Update(seconds, _tileset, ref _player, 0);
-        _introBlockTime += seconds;
-
-        if (_introBlockTime >= _IntroBlockDuration(_introBlock))
-        {
-            _introBlock += 1;
-            _introBlockTime = 0;
-
-            if (_introBlock >= IntroTexts.Length)
-            {
-                _EndIntro();
-                return;
-            }
-
-            _introText = _CreateIntroText(_introBlock);
-        }
-
-        if (_introBlock == IntroTexts.Length - 1 && _player.GetPosition().X < IntroPlayerTargetX)
-            _player.Walk(1, _level, _tileset);
-    }
-
-    void _RenderIntro(ref Canvas canvas)
-    {
-        _sky.Render(ref canvas, _time, 0);
-        _background.Render(ref canvas, _time, 0);
-        _level.Render(ref canvas, ref _tileset, 0);
-        _player.Render(ref canvas, 0);
-
-        if (_waitingForStart)
-        {
-            DrawCenteredText(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
-            DrawCenteredText(ref canvas, Font.Tiny5x7(), 120, "<Click or press a key to start>", Color.White());
-            return;
-        }
-
-        double opacity = Math.Min(1.0, Math.Min(_introBlockTime, _IntroBlockDuration(_introBlock) - _introBlockTime) / IntroFadeTime);
-
-        if (_introText is ref Text text)
-        {
-            int lineCount = IntroTexts[_introBlock].Split('\n').Length;
-            int height = lineCount * Font.Fixed7x13().LineHeight() + 16;
-            int alpha = (int)Math.Round(Math.Max(0.0, opacity) * 150);
-            canvas.FillRect(Rect { X = 0, Y = 128 - height / 2, Width = 320, Height = height }, Color.Black().WithAlpha(alpha));
-            text.Render(ref canvas, opacity);
-        }
-
-        var font = Font.Tiny5x7();
-        string hint = "<Press any key to skip>";
-        canvas.Text(font, 320 - 4 - font.Measure(hint), 256 - 10, hint, Color.White());
+        return _outro is ref Outro outro && outro.Update(input, seconds, ref _player, _tileset);
     }
 
     static int _LoadHighscore()
@@ -210,7 +96,7 @@ struct Game
 
     bool IsInMenu()
     {
-        return _inMenu && !_inIntro;
+        return _inMenu && _intro is not Intro;
     }
 
     Error<void> StartRun()
@@ -224,12 +110,13 @@ struct Game
 
     void ReturnToMenu()
     {
-        if (_inIntro)
+        if (_intro is Intro)
         {
-            _EndIntro();
+            _intro = null;
             return;
         }
 
+        _outro = null;
         Sounds.Stop(SoundEffect.Fanfare);
         Sounds.PlayMusic(MusicTrack.Menu);
         _lastRunScore = _runScore;
@@ -276,7 +163,12 @@ struct Game
         if (!File.Exists($"data/level{nextLevel}.png"))
         {
             // that was the last level
-            ReturnToMenu();
+            _runScore += AllLevelsBonus;
+            _outro = try Outro.Create(_tileset, ref _player, _runScore);
+            _mapScroll = 0;
+            _levelText = null;
+            Sounds.Stop(SoundEffect.Fanfare);
+            Sounds.PlayMusic(MusicTrack.Menu);
             return;
         }
 
@@ -318,9 +210,19 @@ struct Game
 
     void Render(ref Canvas canvas)
     {
-        if (_inIntro)
+        if (_intro is const ref Intro intro)
         {
-            _RenderIntro(ref canvas);
+            _sky.Render(ref canvas, _time, 0);
+            _background.Render(ref canvas, _time, 0);
+            intro.Render(ref canvas, _tileset, _player);
+            return;
+        }
+
+        if (_outro is const ref Outro outro)
+        {
+            _sky.Render(ref canvas, _time, 0);
+            _background.Render(ref canvas, _time, 0);
+            outro.Render(ref canvas, _tileset, _player);
             return;
         }
 
@@ -350,9 +252,19 @@ struct Game
         _time.Update(seconds);
         _sky.Update(seconds);
 
-        if (_inIntro)
+        if (_intro is Intro)
         {
-            _UpdateIntro(input, seconds);
+            if (!_UpdateIntro(input, seconds))
+                _intro = null;
+
+            return;
+        }
+
+        if (_outro is Outro)
+        {
+            if (!_UpdateOutro(input, seconds))
+                ReturnToMenu();
+
             return;
         }
 
@@ -403,7 +315,16 @@ struct Game
             _player.Move(1, _level, _tileset);
         }
 
-        _player.Update(_level, _tileset, seconds, input.Keys.Count() > 0 || input.MouseDown || input.RightDown, ref this);
+        bool clicked = input.Keys.Count() > 0 || input.MouseDown || input.RightDown;
+
+        if (_player.Update(_level, _tileset, seconds, clicked))
+        {
+            if (NextLevel() is error err)
+                Console.WriteLine("Error loading the next level: " + err.Message);
+
+            return;
+        }
+
         _level.Update(seconds, _tileset, ref _player, _mapScroll);
 
         if (_player.GetHitPoints() == 0)

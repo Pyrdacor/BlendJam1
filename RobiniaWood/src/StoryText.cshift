@@ -1,0 +1,56 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+
+const double StoryFadeTime = 0.6;
+
+struct StoryText
+{
+    Text _text;
+    int _lineCount;
+    double _time;
+    double _duration;
+
+    static StoryText Create(StringSlice text)
+    {
+        return new
+        {
+            _text = Text.CreateCentered
+            (
+                text,
+                Font.Fixed7x13(),
+                Rect { X = 0, Y = 0, Width = 320, Height = 256 },
+                [Color.White()],
+                true
+            ),
+            _lineCount = text.Split('\n').Length,
+            _time = 0,
+            _duration = StoryFadeTime * 2 + 1.5 + text.Length * 0.045
+        };
+    }
+
+    void Update(double seconds)
+    {
+        _time += seconds;
+    }
+
+    double GetTime()
+    {
+        return _time;
+    }
+
+    bool IsDone()
+    {
+        return _time >= _duration;
+    }
+
+    void Render(ref Canvas canvas)
+    {
+        double opacity = Math.Min(1.0, Math.Min(_time, _duration - _time) / StoryFadeTime);
+        int height = _lineCount * Font.Fixed7x13().LineHeight() + 16;
+        int alpha = (int)Math.Round(Math.Max(0.0, opacity) * 150);
+
+        canvas.FillRect(Rect { X = 0, Y = 128 - height / 2, Width = 320, Height = height }, Color.Black().WithAlpha(alpha));
+        _text.Render(ref canvas, opacity);
+    }
+}

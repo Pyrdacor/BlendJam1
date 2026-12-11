@@ -65,6 +65,11 @@ struct TileInfo
         return _type;
     }
 
+    StringSlice GetName()
+    {
+        return _name;
+    }
+
     TileFrameInfo[] GetFrames()
     {
         return _frames;

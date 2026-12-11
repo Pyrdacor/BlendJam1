@@ -1,0 +1,98 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+
+const int IntroPlayerTargetX = 152;
+const ReadOnlySlice<string> IntroTexts =
+[
+    "For ages, the plant people lived\nin peace and harmony.",
+    "But lately, strange grayish cubes\nhave appeared all over the land.",
+    "The wisest plant sages believe\nthat these 'things' are terribly thirsty\nand drink up all the water.",
+    "Now many poor plants are dying of thirst,\nas they can no longer find any water.",
+    "Unable to bear the suffering\nof her fellow plant citizens,\nRobinia Wood, a brave plant warrior,\nsets out on a mission:",
+    "Steal the water from those 'things'\nand give it to the poor plants!"
+];
+
+struct Intro
+{
+    Level _level;
+    bool _waitingForStart; // in browser sound starts only with a click or key, so the intro waits for one
+    int _block;
+    StoryText _text;
+
+    static Error<Intro> Create(const ref Tileset tileset, ref Player player)
+    {
+        var level = try Level.FromFiles("data/intro_level.png", "data/intro_level.txt", tileset);
+
+        var playerSpawnPosition = level.GetPlayerSpawnPosition();
+        playerSpawnPosition.Y += 16;
+
+        player.ResetForLevel(playerSpawnPosition);
+        player.SetControllable(false);
+
+        return new
+        {
+            _level = level,
+            _waitingForStart = sizeof(nint) == 4, // only the browser version is 32-bit (WebAssembly)
+            _block = 0,
+            _text = StoryText.Create(IntroTexts[0])
+        };
+    }
+
+    /// Returns false when the intro is over or skipped.
+    bool Update(const ref Input input, double seconds, ref Player player, const ref Tileset tileset)
+    {
+        if (_waitingForStart)
+        {
+            if (input.Keys.Count() > 0 || input.MousePressed)
+            {
+                _waitingForStart = false;
+                Sounds.PlayMusic(MusicTrack.Menu);
+            }
+
+            return true;
+        }
+
+        bool canSkip = _block > 0 || _text.GetTime() > 0.5;
+
+        if (canSkip && (input.Keys.Count() > 0 || input.MousePressed))
+            return false;
+
+        _level.Update(seconds, tileset, ref player, 0);
+        _text.Update(seconds);
+
+        if (_text.IsDone())
+        {
+            _block += 1;
+
+            if (_block >= IntroTexts.Length)
+                return false;
+
+            _text = StoryText.Create(IntroTexts[_block]);
+        }
+
+        if (_block == IntroTexts.Length - 1 && player.GetPosition().X < IntroPlayerTargetX)
+            player.Walk(1, _level, tileset);
+
+        return true;
+    }
+
+    void Render(ref Canvas canvas, const ref Tileset tileset, const ref Player player)
+    {
+        _level.Render(ref canvas, tileset, 0);
+        player.Render(ref canvas, 0);
+
+        if (_waitingForStart)
+        {
+            DrawCenteredText(ref canvas, Font.Fixed10x20(), 60, "Robinia Wood", Color.White());
+            DrawCenteredText(ref canvas, Font.Tiny5x7(), 120, "<Click or press a key to start>", Color.White());
+            return;
+        }
+
+        _text.Render(ref canvas);
+
+        var font = Font.Tiny5x7();
+        string hint = "<Press any key to skip>";
+        canvas.Text(font, 320 - 4 - font.Measure(hint), 256 - 10, hint, Color.White());
+    }
+}

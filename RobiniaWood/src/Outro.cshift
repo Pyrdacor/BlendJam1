@@ -1,0 +1,215 @@
+using System;
+using System.Drawing;
+using System.Graphics;
+
+const double OutroJumpPause = 0.2;
+const ReadOnlySlice<string> OutroTexts =
+[
+    "Thanks to Robinia Wood, there is hope\nfor the poor plants once again.\nThe greedy 'things' are on fire\nand will never steal water again.",
+    "Robinia has collected enough water\nto save all of her plant friends."
+];
+
+enum _OutroStep : uint8
+{
+    WalkLeft,
+    Thanks,
+    Water,
+    WalkRight,
+    JumpUp,
+    JumpLeft,
+    WalkToEdge,
+    JumpGaps,
+    WalkToMapEdge,
+    StepBack,
+    TheEnd
+}
+
+struct Outro
+{
+    Level _level;
+    int _score;
+    _OutroStep _step;
+    double _stepTime;
+    double _standTime;
+    int _jumps;
+    int _targetX;
+    Optional<StoryText> _text;
+
+    static Error<Outro> Create(const ref Tileset tileset, ref Player player, int score)
+    {
+        var level = try Level.FromFiles("data/outro_level.png", "data/outro_level.txt", tileset);
+
+        var playerSpawnPosition = level.GetPlayerSpawnPosition();
+        playerSpawnPosition.Y += 16;
+
+        player.ResetForLevel(playerSpawnPosition);
+        player.SetControllable(false);
+
+        return new
+        {
+            _level = level,
+            _score = score,
+            _step = _OutroStep.WalkLeft,
+            _stepTime = 0,
+            _standTime = 0,
+            _jumps = 0,
+            _targetX = playerSpawnPosition.X - 16,
+            _text = null
+        };
+    }
+
+    void _NextStep(_OutroStep step)
+    {
+        _step = step;
+        _stepTime = 0;
+        _jumps = 0;
+    }
+
+    /// Returns false when the outro is over
+    bool Update(const ref Input input, double seconds, ref Player player, const ref Tileset tileset)
+    {
+        _stepTime += seconds;
+
+        if (player.IsStanding())
+            _standTime += seconds;
+        else
+            _standTime = 0;
+
+        if (_text is ref StoryText text)
+            text.Update(seconds);
+
+        int x = player.GetPosition().X;
+
+        switch (_step)
+        {
+            case _OutroStep.WalkLeft:
+                if (x > _targetX)
+                {
+                    player.Walk(-1, _level, tileset);
+                }
+                else
+                {
+                    _NextStep(_OutroStep.Thanks);
+                    _text = StoryText.Create(OutroTexts[0]);
+                }
+                break;
+            case _OutroStep.Thanks:
+                if (_IsTextDone())
+                {
+                    _NextStep(_OutroStep.Water);
+                    player.SetCarriesWater(true);
+                    _text = StoryText.Create(OutroTexts[1]);
+                }
+                break;
+            case _OutroStep.Water:
+                if (_IsTextDone())
+                {
+                    _NextStep(_OutroStep.WalkRight);
+                    _text = null;
+                    _targetX = (_level.GetWidth() - 2) * 16; // on the second tile from the right
+                }
+                break;
+            case _OutroStep.WalkRight:
+                if (x < _targetX)
+                    player.Walk(1, _level, tileset);
+                else if (player.IsStanding())
+                    _NextStep(_OutroStep.JumpUp);
+                break;
+            case _OutroStep.JumpUp:
+                _Jumps(3, 0, _OutroStep.JumpLeft, ref player, tileset);
+                break;
+            case _OutroStep.JumpLeft:
+                _Jumps(1, -1, _OutroStep.WalkToEdge, ref player, tileset);
+                break;
+            case _OutroStep.WalkToEdge:
+                // until the body reaches the edge of the ground
+                if (x > 0 && IsTileAtPositionBlocking(x, player.GetPosition().Y, _level, tileset))
+                    player.Walk(-1, _level, tileset);
+                else
+                    _NextStep(_OutroStep.JumpGaps);
+                break;
+            case _OutroStep.JumpGaps:
+                _Jumps(2, -1, _OutroStep.WalkToMapEdge, ref player, tileset);
+                break;
+            case _OutroStep.WalkToMapEdge:
+                if (x > 0)
+                {
+                    player.Walk(-1, _level, tileset);
+                }
+                else
+                {
+                    _NextStep(_OutroStep.StepBack);
+                    _targetX = 16;
+                }
+                break;
+            case _OutroStep.StepBack:
+                if (x < _targetX)
+                    player.Walk(1, _level, tileset);
+                else if (player.IsStanding())
+                    _NextStep(_OutroStep.TheEnd);
+                break;
+            case _OutroStep.TheEnd:
+                if (_stepTime > 1.0 && (input.Keys.Count() > 0 || input.MousePressed))
+                    return false;
+                break;
+            default:
+                break;
+        }
+
+        _ = player.Update(_level, tileset, seconds, false);
+        _level.Update(seconds, tileset, ref player, 0);
+
+        return true;
+    }
+
+    bool _IsTextDone()
+    {
+        return _text is const ref StoryText text && text.IsDone();
+    }
+
+    void _Jumps(int count, int direction, _OutroStep next, ref Player player, const ref Tileset tileset)
+    {
+        if (!player.IsStanding())
+        {
+            player.Walk(direction, _level, tileset);
+            return;
+        }
+
+        if (_jumps == count)
+        {
+            _NextStep(next);
+            return;
+        }
+
+        if (_standTime >= OutroJumpPause)
+        {
+            player.AutoJump();
+            _jumps += 1;
+        }
+    }
+
+    void Render(ref Canvas canvas, const ref Tileset tileset, const ref Player player)
+    {
+        _level.Render(ref canvas, tileset, 0);
+        player.Render(ref canvas, 0);
+
+        if (_text is ref StoryText text)
+            text.Render(ref canvas);
+
+        if (_step == _OutroStep.TheEnd)
+            _RenderTheEnd(ref canvas);
+    }
+
+    void _RenderTheEnd(ref Canvas canvas)
+    {
+        canvas.FillRect(Rect { X = 0, Y = 56, Width = 320, Height = 100 }, Color.Black().WithAlpha(150));
+        DrawCenteredText(ref canvas, Font.Fixed10x20().Zoomed(2), 64, "THE END", Color.White());
+
+        var font = Font.Fixed7x13();
+        DrawCenteredText(ref canvas, font, 112, $"Bonus for all levels: {AllLevelsBonus}", Color.Yellow());
+        DrawCenteredText(ref canvas, font, 126, $"Total score: {_score}", Color.Yellow());
+
+        if (_stepTime > 1.0)
+            DrawCenteredText(ref canvas, Font.Tiny5x7(), 142, "<Click or press a key to continue>", Color.LightGray());
+    }
+}
