@@ -16,6 +16,8 @@ const int Height = 256;
 const int Scale = 3;
 const int Floor = 0;          // the height of the floor
 const double Speed = 120.0;   // pixels a second
+const double StepTime = 1.0 / 60; // the game moves in steps of this length, on every screen (60 Hz, 144 Hz, ...)
+const double StepTolerance = StepTime * 0.2; // a frame may come a bit early
 
 void Update(ref Game game, const ref Input input, double seconds)
 {
@@ -46,19 +48,39 @@ int Main()
     var game = try Game.Create();
     Sounds.PlayMusic(MusicTrack.Menu); // the game starts in the menu
 
-    while (window.Update())
+    bool running = true;
+    double pendingTime = 0;
+
+    while (running && window.Update())
     {
-        var input = window.Input();
-        if (input.JustPressed(Key.Escape))
-        {
-            // Esc in the game goes back to the menu, in the menu it quits (not in the browser: that would stop the page)
-            if (!game.IsInMenu())
-                game.ReturnToMenu();
-            else if (!IsBrowser())
-                break;
-        }
-        Update(ref game, input, window.DeltaTime());
         Sounds.Update(window.DeltaTime());
+        pendingTime += window.DeltaTime();
+
+        if (pendingTime < StepTime - StepTolerance)
+        {
+            // the screen is faster than the game: the input stays pending until the next step
+            window.WaitAtMost(0);
+            continue;
+        }
+
+        // more than one step if the screen is slower than the game
+        while (running && pendingTime >= StepTime - StepTolerance)
+        {
+            pendingTime -= StepTime;
+
+            var input = window.Input();
+            if (input.JustPressed(Key.Escape))
+            {
+                // Esc in the game goes back to the menu, in the menu it quits (not in the browser: that would stop the page)
+                if (!game.IsInMenu())
+                    game.ReturnToMenu();
+                else if (!IsBrowser())
+                    running = false;
+            }
+
+            Update(ref game, input, StepTime);
+        }
+
         Draw(ref canvas, game);
         window.ShowScaled(screen);
     }
